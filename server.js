@@ -133,7 +133,7 @@ async function requireStaff(req, res, next) {
 const permissionResources = ["profiles","students","clients","enrollments","certificates","awards","enquiries","projects","quotes","invoices","payments","tickets","services","posts","portfolio","media"];
 const permissionCapabilities = {
   profiles:{create:true,read:true,update:true,delete:true},students:{create:true,read:true,update:true,delete:true},clients:{create:true,read:true,update:true,delete:true},
-  enrollments:{read:true,update:true,delete:true},
+  enrollments:{create:true,read:true,update:true,delete:true},
   certificates:{read:true,update:true,delete:true},awards:{read:true,update:true,delete:true},
   enquiries:{read:true,update:true},
   projects:{create:true,read:true,update:true,delete:true},
@@ -1233,6 +1233,14 @@ app.delete("/api/admin/clients/:id", requireStaff, async (req,res) => {
     return res.json({message:"Client profile deleted; login account retained."});
   } catch(error){return sendError(res,error,400);}
 });
+app.get("/api/admin/enrollments/students", requireStaff, async (req,res)=>{
+ if(!(await staffCan(req,"enrollments","create")))return res.status(403).json({error:"Your staff role cannot create training enrolments."});
+ try{const q=await authDatabasePool.query(`SELECT p.user_id,p.full_name,p.student_number,p.institution,p.department,p.study_level,u.email FROM public.stc_profiles p JOIN auth."user" u ON u.id=p.user_id WHERE p.account_type='student' ORDER BY p.full_name ASC LIMIT 1000`);res.json({items:q.rows});}catch(e){return sendError(res,e,500);}
+});
+app.get("/api/admin/enrollments", requireStaff, async (req,res)=>{
+ if(!(await staffCan(req,"enrollments","read")))return res.status(403).json({error:"Your staff role cannot view training enrolments."});
+ try{const q=await authDatabasePool.query(`SELECT e.*,p.full_name AS student_name,p.student_number,u.email FROM public.stc_training_enrollments e LEFT JOIN public.stc_profiles p ON p.user_id=e.user_id LEFT JOIN auth."user" u ON u.id=e.user_id ORDER BY e.created_at DESC LIMIT 500`);res.json({items:q.rows,total:q.rowCount,limit:500});}catch(e){return sendError(res,e,500);}
+});
 app.get("/api/admin/:resource", requireStaff, async (req, res) => {
   const table = adminTables[req.params.resource];
   if (!table) return res.status(404).json({ error: "Unknown admin resource." });
@@ -1334,6 +1342,16 @@ app.post("/api/admin/people/:id/link", requireStaff, async (req,res)=>{
   }catch(error){await client.query("ROLLBACK").catch(()=>{});return sendError(res,error,400);}finally{client.release();}
 });
 
+app.post("/api/admin/enrollments", requireStaff, async (req,res)=>{
+ if(!(await staffCan(req,"enrollments","create")))return res.status(403).json({error:"Your staff role cannot create training enrolments."});
+ const userId=clean(req.body?.user_id),course=clean(req.body?.course_name),mode=clean(req.body?.mode)||"onsite",status=clean(req.body?.status)||"pending";
+ const institution=clean(req.body?.institution),department=clean(req.body?.department),level=clean(req.body?.study_level),duration=clean(req.body?.placement_duration),supervisor=clean(req.body?.supervisor),start=clean(req.body?.start_date);
+ const statuses=["pending","approved","in_progress","completed","rejected","withdrawn"];
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId))return res.status(400).json({error:"Choose a valid STC student account."});
+ if(!course||course.length>160||mode.length>40||institution.length>180||department.length>160||level.length>80||duration.length>80||supervisor.length>160||!statuses.includes(status))return res.status(400).json({error:"Check the enrolment details."});
+ if(start&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(start))return res.status(400).json({error:"Enter a valid start date."});
+ try{const student=await authDatabasePool.query("SELECT institution,department,study_level FROM public.stc_profiles WHERE user_id=$1 AND account_type='student'",[userId]);if(!student.rowCount)return res.status(404).json({error:"The selected account does not have a student profile."});const p=student.rows[0];const q=await db.from("stc_training_enrollments").insert({user_id:userId,course_name:course,mode,institution:institution||p.institution||null,department:department||p.department||null,study_level:level||p.study_level||null,placement_duration:duration||null,start_date:start||null,supervisor:supervisor||null,status}).select("*").single();if(q.error)return sendError(res,q.error,400);await audit(req.user,"create","enrollments",q.data.id,{user_id:userId,course_name:course});await db.from("stc_notifications").insert({user_id:userId,title:"Training enrolment updated",body:"You have been added to "+course+". Current status: "+status.replaceAll("_"," ")+ "."});res.status(201).json({item:q.data,message:"Training enrolment created."});}catch(e){return sendError(res,e,400);}
+});
 app.post("/api/admin/:resource", requireStaff, async (req, res) => {
   const resource = req.params.resource;
   const table = adminTables[resource];
@@ -1471,7 +1489,7 @@ app.patch("/api/admin/:resource/:id", requireStaff, async (req, res) => {
   }
   if (!(await staffCan(req, resource, "update"))) return res.status(403).json({ error: "Your staff role cannot edit this section." });
   const editable = {
-    certificates: ["status"], awards: ["status"], enrollments: ["status", "supervisor", "study_level", "placement_duration"], enquiries: ["status"], projects: ["title", "description", "service", "status", "progress", "start_date", "due_date"],
+    certificates: ["status"], awards: ["status"], enrollments: ["course_name","mode","institution","department","study_level","placement_duration","start_date","supervisor","status"], enquiries: ["status"], projects: ["title", "description", "service", "status", "progress", "start_date", "due_date"],
     quotes: ["title", "description", "amount", "currency", "status", "valid_until"],
     invoices: ["description", "amount", "currency", "status", "due_date"],
     tickets: ["status", "priority"],
@@ -1482,6 +1500,7 @@ app.patch("/api/admin/:resource/:id", requireStaff, async (req, res) => {
   }[resource];
   if (!editable) return res.status(404).json({ error: "Unknown admin resource." });
   const payload = Object.fromEntries(editable.filter(key => req.body?.[key] !== undefined).map(key => [key, req.body[key]]));
+  if (resource==="enrollments" && payload.status!==undefined && !["pending","approved","in_progress","completed","rejected","withdrawn"].includes(payload.status)) return res.status(400).json({error:"Choose a valid enrolment status."});
   if (["certificates","awards"].includes(resource) && !["draft","issued","revoked"].includes(payload.status)) return res.status(400).json({error:"Credential status must be draft, issued or revoked."});
   if (resource === "invoices" && payload.status === "paid") {
     return res.status(400).json({ error: "Invoices are marked paid only after server-side payment verification." });

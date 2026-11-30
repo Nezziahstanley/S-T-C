@@ -1147,7 +1147,9 @@ app.post("/api/admin/students", requireStaff, async (req,res)=>{
     const studentNumber=clean(req.body?.student_number)||("STC-STU-"+crypto.randomUUID().slice(0,8).toUpperCase());
     const result=await authDatabasePool.query(`
       INSERT INTO public.stc_profiles (user_id,full_name,phone,account_type,institution,department,study_level,student_number)
-      VALUES ($1,$2,$3,'student',$4,$5,$6,$7) ON CONFLICT (user_id) DO NOTHING RETURNING *
+      VALUES ($1,$2,$3,'student',$4,$5,$6,$7)
+      ON CONFLICT (user_id) DO UPDATE SET full_name=EXCLUDED.full_name,phone=EXCLUDED.phone,account_type='student',institution=EXCLUDED.institution,department=EXCLUDED.department,study_level=EXCLUDED.study_level,student_number=EXCLUDED.student_number,updated_at=NOW()
+      WHERE public.stc_profiles.account_type IS NULL RETURNING *
     `,[userId,fullName,phone||null,institution,department,studyLevel,studentNumber]);
     if(!result.rowCount)return res.status(409).json({error:"This account already has a profile. Use User Profiles to review it first."});
     await audit(req.user,"create","students",userId,{student_number:studentNumber});

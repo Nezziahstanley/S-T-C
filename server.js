@@ -950,7 +950,7 @@ app.get("/api/admin/students/accounts", requireStaff, async (req,res) => {
       SELECT u.id AS user_id,u.name,u.email,p.account_type
       FROM auth."user" u LEFT JOIN public.stc_profiles p ON p.user_id=u.id
       WHERE (u.name ILIKE $1 OR u.email ILIKE $1 OR p.full_name ILIKE $1)
-        AND (p.user_id IS NULL OR p.account_type IS DISTINCT FROM 'student')
+        AND (p.user_id IS NULL OR p.account_type IS NULL)
       ORDER BY u."createdAt" DESC LIMIT 12
     `,[q]);
     res.json({accounts:result.rows});

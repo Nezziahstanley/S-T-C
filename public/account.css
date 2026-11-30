@@ -481,3 +481,6 @@
 @media(max-width:760px){.stc-dash-resource-table .stc-staff-row-actions{min-width:180px}}
 
 .stc-client-detail-card{width:min(1120px,96vw);max-height:90vh;overflow:auto}.stc-client-detail-card h4{margin:18px 0 10px;color:#123252}.stc-client-detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin:20px 0}.stc-client-detail-grid section{padding:16px;border:1px solid #e1e9f2;border-radius:14px;background:#fff}.stc-client-detail-grid label{display:grid;gap:6px;margin:10px 0;font-size:.85rem;font-weight:650}.stc-client-detail-grid input,.stc-client-detail-grid textarea,.stc-client-detail-grid select{width:100%;padding:10px;border:1px solid #d6e0eb;border-radius:9px;font:inherit}.stc-client-detail-grid section>div{max-height:220px;overflow:auto}.stc-client-detail-grid section>div p{padding:8px;border-bottom:1px solid #e7edf4}.stc-client-detail-card .stc-table-wrap{margin:10px 0 18px}@media(max-width:760px){.stc-client-detail-grid{grid-template-columns:1fr}}
+
+/* Training enrolment workspace */
+.stc-dash-resource-table .stc-staff-row-actions{display:flex;flex-wrap:wrap;gap:6px}.stc-dash-resource-table .stc-staff-row-actions button{white-space:nowrap}

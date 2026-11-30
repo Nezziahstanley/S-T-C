@@ -930,6 +930,7 @@ app.get("/api/admin/profiles", requireStaff, async (req,res) => {
     `;
     const result = await authDatabasePool.query(sql, values);
     const items = result.rows.map(row => ({...row, email_verified:Boolean(row.email_verified), profile_complete:Boolean(row.profile_complete), staff_active:row.staff_active === null ? null : Boolean(row.staff_active)}));
+    items.push(...(await authDatabasePool.query("SELECT id,id AS user_id,full_name,COALESCE(email,'') AS email,COALESCE(account_type,'unclassified') AS account_type,phone,company,institution,department,study_level,student_number,FALSE AS email_verified,created_at,NULL::text AS staff_role,NULL::boolean AS staff_active,TRUE AS has_profile,'record_only'::text AS account_status,NULL::text AS status_reason,(NULLIF(BTRIM(full_name),'') IS NOT NULL AND account_type IS NOT NULL) AS profile_complete FROM public.stc_directory_records WHERE record_type='profile'")).rows);
     res.json({items, total:items.length, limit:500});
   } catch (error) {
     return sendError(res,error,500);

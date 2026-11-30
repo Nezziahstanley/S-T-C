@@ -467,34 +467,29 @@
     const config=adminCreateFields[resource]; if(!config)return;
     const button=$("#stcAdminCreateButton"), modal=$("#stcAdminCreateModal",root());
     if(!button||!modal)return;
-    button.addEventListener("click",()=>{
+    button.addEventListener("click",async()=>{
       const fields=config.fields.map(key=>resourceCreateField(key,config.required,config.defaults||{})).join("");
-      const accountPicker=["profiles","students","clients"].includes(resource)?'<label class="stc-field">Find existing STC account<input id="stcProfileAccountSearch" type="search" placeholder="Search by name or email" autocomplete="off" required><input id="stcProfileUserId" name="user_id" type="hidden" required><div id="stcProfileAccountResults" class="stc-staff-account-results" role="listbox"></div><small id="stcProfileAccountSelected" class="stc-staff-account-help">Select the account that will own this profile.</small></label>':"";
+      const accountPicker=["profiles","students","clients"].includes(resource)?'<label class="stc-field">STC login account<select id="stcProfileUserId" name="user_id" required><option value="">Loading eligible accounts…</option></select><small class="stc-staff-account-help">Choose the existing login account that will own this record.</small></label>':"";
       modal.innerHTML='<div class="stc-admin-edit-card"><div class="stc-admin-panel-heading"><h3>Add '+esc(resourceNames[resource]||resource)+'</h3><button type="button" id="stcAdminCreateClose" aria-label="Close">×</button></div><form id="stcAdminCreateForm">'+accountPicker+fields+'<div class="stc-admin-edit-actions"><button type="button" class="stc-admin-edit-cancel" id="stcAdminCreateCancel">Cancel</button><button type="submit" class="stc-auth-submit">Create record</button></div><p id="stcAdminCreateStatus" class="stc-account-status" aria-live="polite"></p></form></div>';
       modal.classList.remove("hidden");
       const close=()=>modal.classList.add("hidden");
       $("#stcAdminCreateClose",modal).onclick=close;$("#stcAdminCreateCancel",modal).onclick=close;
       if(["profiles","students","clients"].includes(resource)){
-        const search=$("#stcProfileAccountSearch",modal),selected=$("#stcProfileUserId",modal),results=$("#stcProfileAccountResults",modal),selectedLabel=$("#stcProfileAccountSelected",modal);
-        let timer=null,sequence=0;
-        search?.addEventListener("input",()=>{
-          selected.value="";selectedLabel.textContent="Select a matching account before saving.";results.innerHTML="";
-          clearTimeout(timer);const term=search.value.trim();if(term.length<2)return;
-          results.innerHTML='<p class="stc-staff-account-empty">Searching accounts…</p>';
-          timer=setTimeout(async()=>{const current=++sequence;try{
-            const data=await request("/api/admin/"+(resource==="students"?"students":resource==="clients"?"clients":"profiles")+"/accounts?q="+encodeURIComponent(term));
-            if(current!==sequence||search.value.trim()!==term)return;
-            results.innerHTML=(data.accounts||[]).length?data.accounts.map(item=>'<button type="button" class="stc-staff-account-option" data-profile-user-id="'+esc(item.user_id)+'" data-profile-name="'+esc(item.name)+'" data-profile-email="'+esc(item.email)+'"><strong>'+esc(item.name)+'</strong><span>'+esc(item.email)+'</span><small>'+esc(item.account_type||"Profile incomplete")+'</small></button>').join(""):'<p class="stc-staff-account-empty">No matching account found.</p>';
-          }catch(error){results.innerHTML='<p class="stc-staff-account-empty">'+esc(error.message)+'</p>'; }},250);
-        });
-        results?.addEventListener("click",event=>{const option=event.target.closest("[data-profile-user-id]");if(!option)return;selected.value=option.dataset.profileUserId;search.value=option.dataset.profileName+" ("+option.dataset.profileEmail+")";selectedLabel.textContent="Selected: "+option.dataset.profileEmail;results.innerHTML="";});
+        const selected=$("#stcProfileUserId",modal);
+        try{
+          const endpoint=resource==="students"?"students":resource==="clients"?"clients":"profiles";
+          const data=await request("/api/admin/"+endpoint+"/accounts");
+          const accounts=data.accounts||[];
+          selected.innerHTML='<option value="">Choose an existing STC account</option>'+accounts.map(item=>'<option value="'+esc(item.user_id)+'">'+esc(item.name||item.full_name||"Name not provided")+' — '+esc(item.email)+'</option>').join("");
+          if(!accounts.length)selected.innerHTML='<option value="">No eligible accounts available</option>';
+        }catch(error){selected.innerHTML='<option value="">Could not load accounts: '+esc(error.message)+'</option>';}
       }
       $("#stcAdminCreateForm",modal).addEventListener("submit",async event=>{
         event.preventDefault();
         const form=event.currentTarget,submit=$('button[type="submit"]',form);submit.disabled=true;submit.textContent="Creating…";
         const payload={...config.defaults};
         if(["profiles","students","clients"].includes(resource))payload.user_id=$("#stcProfileUserId",modal)?.value||"";
-        if(["profiles","students","clients"].includes(resource)&&!$("#stcProfileUserId",modal)?.value){const status=$("#stcAdminCreateStatus",modal);status.textContent="Search for and select an existing STC account first.";status.classList.add("is-error");submit.disabled=false;submit.textContent="Create record";return;}
+        if(["profiles","students","clients"].includes(resource)&&!$("#stcProfileUserId",modal)?.value){const status=$("#stcAdminCreateStatus",modal);status.textContent="Select an existing STC login account first.";status.classList.add("is-error");submit.disabled=false;submit.textContent="Create record";return;}
         for(const key of config.fields){
           const input=form.elements.namedItem(key);if(!input)continue;
           if(input.type==="checkbox")payload[key]=input.checked;

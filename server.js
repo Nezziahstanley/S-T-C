@@ -90,7 +90,7 @@ async function requireUser(req, res, next) {
   const user = await verifiedUser(req);
   if (!user) return res.status(401).json({ error: "Please sign in to continue." });
   try {
-    const control = await authDatabasePool.query("SELECT status FROM public.stc_account_controls WHERE user_id=$1",[user.id]);
+    const control = await authDatabasePool.query("SELECT status FROM public.stc_account_controls WHERE user_id=$1::text",[user.id]);
     const status = control.rows[0]?.status || "active";
     if (status !== "active") return res.status(403).json({error:status === "locked" ? "This STC account is locked. Contact an administrator." : "This STC account is suspended. Contact an administrator.",account_status:status});
   } catch (error) { return sendError(res,error,500); }
@@ -113,7 +113,7 @@ async function requireStaff(req, res, next) {
   const user = await verifiedUser(req);
   if (!user) return res.status(401).json({ error: "Please sign in to continue." });
   try {
-    const control = await authDatabasePool.query("SELECT status FROM public.stc_account_controls WHERE user_id=$1",[user.id]);
+    const control = await authDatabasePool.query("SELECT status FROM public.stc_account_controls WHERE user_id=$1::text",[user.id]);
     if ((control.rows[0]?.status || "active") !== "active") return res.status(403).json({error:"This STC account is not active."});
   } catch (error) { return sendError(res,error,500); }
   const email = clean(user.email).toLowerCase();
@@ -923,7 +923,7 @@ app.get("/api/admin/profiles", requireStaff, async (req,res) => {
       FROM auth."user" u
       LEFT JOIN public.stc_profiles p ON p.user_id = u.id
       LEFT JOIN public.stc_staff_roles sr ON sr.user_id = u.id
-      LEFT JOIN public.stc_account_controls ac ON ac.user_id = u.id
+      LEFT JOIN public.stc_account_controls ac ON ac.user_id = u.id::text
       ${where.length ? "WHERE "+where.join(" AND ") : ""}
       ORDER BY u."createdAt" DESC NULLS LAST
       LIMIT 500
@@ -1315,7 +1315,7 @@ app.delete("/api/admin/:resource/:id", requireStaff, async (req,res,next) => {
     const userId=clean(req.params.id);
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId))return res.status(400).json({error:"Invalid profile account ID."});
     try{
-      const result=await authDatabasePool.query("DELETE FROM public.stc_profiles WHERE user_id=$1 RETURNING user_id",[userId]);
+      const result=await authDatabasePool.query("DELETE FROM public.stc_profiles WHERE user_id=$1::text RETURNING user_id",[userId]);
       if(!result.rowCount)return res.status(404).json({error:"Profile not found."});
       await audit(req.user,"delete","profiles",userId,{scope:"profile_only",login_account_retained:true});
       return res.json({message:"Profile deleted. The STC login account and authentication data remain intact."});
@@ -1326,7 +1326,7 @@ app.delete("/api/admin/:resource/:id", requireStaff, async (req,res,next) => {
     const userId=clean(req.params.id);
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId))return res.status(400).json({error:"Invalid student account ID."});
     try{
-      const result=await authDatabasePool.query("DELETE FROM public.stc_profiles WHERE user_id=$1 AND account_type='student' RETURNING user_id,student_number",[userId]);
+      const result=await authDatabasePool.query("DELETE FROM public.stc_profiles WHERE user_id=$1::text AND account_type='student' RETURNING user_id,student_number",[userId]);
       if(!result.rowCount)return res.status(404).json({error:"Student record not found."});
       await audit(req.user,"delete","students",userId,{student_number:result.rows[0].student_number,scope:"student_profile_only",login_account_retained:true});
       return res.json({message:"Student record deleted. The STC login account and authentication data remain active."});

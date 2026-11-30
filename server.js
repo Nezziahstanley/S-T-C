@@ -432,7 +432,7 @@ app.post("/api/admin/me/avatar", requireStaff, async (req,res) => {
     const key="super-admin/"+req.user.id+"/avatar."+formats[mime];
     const uploaded=await db.storage.from("stc-media").upload(key,buffer,{contentType:mime,upsert:true});
     if(uploaded.error) return sendError(res,new Error(uploaded.error.message),500);
-    const imageUrl=uploaded.data.secure_url;
+    const imageUrl=db.storage.from("stc-media").getPublicUrl(key).data.publicUrl;
     await authDatabasePool.query('UPDATE auth."user" SET image=$1,"updatedAt"=NOW() WHERE id=$2',[imageUrl,req.user.id]);
     await audit(req.user,"update_admin_avatar","profiles",req.user.id,{mime_type:mime,size_bytes:buffer.length});
     res.json({message:"Profile photo updated.",image:imageUrl});

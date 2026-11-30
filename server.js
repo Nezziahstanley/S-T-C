@@ -944,7 +944,8 @@ app.get("/api/admin/students", requireStaff, async (req,res) => {
       FROM public.stc_profiles p JOIN auth."user" u ON u.id=p.user_id
       WHERE p.account_type='student' ORDER BY p.full_name ASC LIMIT 500
     `);
-    const ids=result.rows.map(p=>p.user_id);
+    result.rows.push(...(await authDatabasePool.query("SELECT id,user_id,full_name,phone,institution,department,study_level,student_number,email,created_at,0::int AS training_count,0::int AS completed_projects_count,'Record only'::text AS login_status FROM public.stc_directory_records WHERE record_type='student'")).rows);
+    const ids=result.rows.map(p=>p.user_id).filter(Boolean);
     const [enrollments,projects]=await Promise.all([
       ids.length?db.from("stc_training_enrollments").select("id,user_id,course_name,status,created_at").in("user_id",ids):Promise.resolve({data:[],error:null}),
       ids.length?db.from("stc_projects").select("id,client_user_id,status").in("client_user_id",ids).eq("status","completed"):Promise.resolve({data:[],error:null})
@@ -982,7 +983,8 @@ app.get("/api/admin/clients", requireStaff, async (req,res) => {
       FROM public.stc_profiles p JOIN auth."user" u ON u.id=p.user_id
       WHERE p.account_type='client' ORDER BY p.full_name NULLS LAST LIMIT 500
     `);
-    const ids=result.rows.map(p=>p.user_id);
+    result.rows.push(...(await authDatabasePool.query("SELECT id,user_id,full_name,company,phone,email,created_at,0::int AS project_count,0::int AS invoice_count,0::int AS open_invoice_count,'Record only'::text AS login_status FROM public.stc_directory_records WHERE record_type='client'")).rows);
+    const ids=result.rows.map(p=>p.user_id).filter(Boolean);
     const [projects,invoices]=await Promise.all([
       ids.length?db.from("stc_projects").select("id,client_user_id").in("client_user_id",ids):Promise.resolve({data:[],error:null}),
       ids.length?db.from("stc_invoices").select("id,client_user_id,status").in("client_user_id",ids):Promise.resolve({data:[],error:null})

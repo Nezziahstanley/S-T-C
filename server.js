@@ -132,7 +132,7 @@ async function requireStaff(req, res, next) {
 
 const permissionResources = ["profiles","students","clients","enrollments","certificates","awards","enquiries","projects","quotes","invoices","payments","tickets","services","posts","portfolio","media"];
 const permissionCapabilities = {
-  profiles:{create:true,read:true,update:true,delete:true},students:{create:true,read:true,update:true,delete:true},clients:{read:true},
+  profiles:{create:true,read:true,update:true,delete:true},students:{create:true,read:true,update:true,delete:true},clients:{create:true,read:true,update:true,delete:true},
   enrollments:{read:true,update:true,delete:true},
   certificates:{read:true,update:true,delete:true},awards:{read:true,update:true,delete:true},
   enquiries:{read:true,update:true},

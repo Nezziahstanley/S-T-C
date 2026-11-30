@@ -1019,7 +1019,7 @@ app.get("/api/admin/staff", requireStaff, async (req,res) => {
 app.get("/api/admin/profiles/accounts", requireStaff, async (req,res) => {
   if (!(await staffCan(req,"profiles","create"))) return res.status(403).json({error:"Your staff role cannot search accounts for profile creation."});
   const term=clean(req.query?.q);
-  if(term.length<2)return res.json({accounts:[]});
+  if(term.length>120)return res.status(400).json({error:"Search text is too long."});
   if(term.length>120)return res.status(400).json({error:"Search text is too long."});
   try{
     const pattern="%"+term+"%";
@@ -1147,7 +1147,7 @@ app.get("/api/admin/profiles/activity", requireStaff, async (req,res) => {
 app.get("/api/admin/clients/accounts", requireStaff, async (req,res) => {
   if (!(await staffCan(req,"clients","create"))) return res.status(403).json({error:"Your staff role cannot add clients."});
   const term=clean(req.query?.q);
-  if(term.length<2)return res.json({accounts:[]});
+  if(term.length>120)return res.status(400).json({error:"Search text is too long."});
   try {
     const result=await authDatabasePool.query('SELECT u.id AS user_id,u.email,u.name,p.full_name,p.account_type FROM auth."user" u LEFT JOIN public.stc_profiles p ON p.user_id=u.id WHERE (u.email ILIKE $1 OR u.name ILIKE $1 OR p.full_name ILIKE $1) AND (p.user_id IS NULL OR p.account_type IS NULL) ORDER BY u."createdAt" DESC LIMIT 12',["%"+term+"%"]);
     res.json({accounts:result.rows.map(row=>({user_id:row.user_id,name:row.full_name||row.name||"Name not provided",email:row.email,account_type:row.account_type||"Profile incomplete"}))});

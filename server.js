@@ -1256,6 +1256,47 @@ app.post("/api/admin/students", requireStaff, async (req,res)=>{
     res.status(201).json({item:result.rows[0]});
   }catch(error){return sendError(res,error,400);}
 });
+app.post("/api/admin/people", requireStaff, async (req,res) => {
+  const resource=clean(req.body?.resource), mode=clean(req.body?.mode);
+  if(!["profiles","students","clients"].includes(resource))return res.status(400).json({error:"Choose a valid people module."});
+  if(!(await staffCan(req,resource,"create")))return res.status(403).json({error:"Your staff role cannot create records in this module."});
+  const recordType=resource==="profiles"?"profile":resource==="students"?"student":"client";
+  const fullName=clean(req.body?.full_name),email=clean(req.body?.email).toLowerCase(),phone=clean(req.body?.phone);
+  const company=clean(req.body?.company),institution=clean(req.body?.institution),department=clean(req.body?.department),studyLevel=clean(req.body?.study_level);
+  let studentNumber=clean(req.body?.student_number);
+  if(!fullName||fullName.length>120||phone.length>40||email.length>254||company.length>160||institution.length>180||department.length>160||studyLevel.length>80||studentNumber.length>40)return res.status(400).json({error:"Check the required fields and maximum lengths."});
+  if(recordType==="student"&&(!institution||!department||!studyLevel))return res.status(400).json({error:"Institution, department and study level are required for student records."});
+  if(recordType==="student"&&!studentNumber)studentNumber="STC-STU-"+crypto.randomUUID().slice(0,8).toUpperCase();
+  try {
+    if(mode==="record_only"){
+      const result=await authDatabasePool.query("INSERT INTO public.stc_directory_records(record_type,full_name,email,phone,company,institution,department,study_level,student_number,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *",[recordType,fullName,email||null,phone||null,company||null,institution||null,department||null,studyLevel||null,studentNumber||null,req.user.id]);
+      await audit(req.user,"create_record_only",resource,result.rows[0].id,{email:email||null});
+      return res.status(201).json({item:{...result.rows[0],user_id:null,login_status:"No login account"}});
+    }
+    let userId=clean(req.body?.user_id);
+    if(mode==="create_account"){
+      const password=String(req.body?.password||"");
+      if(!validEmail(email)||password.length<10||password.length>128)return res.status(400).json({error:"Enter a valid email and a password between 10 and 128 characters."});
+      const existing=await authDatabasePool.query('SELECT id FROM auth."user" WHERE lower(email)=lower($1) LIMIT 1',[email]);
+      if(existing.rowCount)return res.status(409).json({error:"An STC login already exists with this email. Choose Link Existing Account."});
+      const created=await auth.api.signUpEmail({body:{name:fullName,email,password}});
+      userId=clean(created?.user?.id||created?.id);
+      if(!userId)return res.status(500).json({error:"The account was created but its ID could not be confirmed. Contact the administrator before retrying."});
+    } else if(mode!=="link_existing") return res.status(400).json({error:"Choose a valid account creation method."});
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId))return res.status(400).json({error:"Select a valid existing STC login account."});
+    const account=await authDatabasePool.query('SELECT id,email FROM auth."user" WHERE id=$1 LIMIT 1',[userId]);
+    if(!account.rowCount)return res.status(404).json({error:"The selected STC login account was not found."});
+    const existingProfile=await authDatabasePool.query("SELECT user_id FROM public.stc_profiles WHERE user_id=$1 LIMIT 1",[userId]);
+    if(existingProfile.rowCount)return res.status(409).json({error:"This login already has a profile record. Review it in User Profiles first."});
+    const values={full_name:fullName,phone:phone||null,account_type:recordType==="profile"?(clean(req.body?.account_type)||null):recordType};
+    if(recordType==="client")values.company=company||null;
+    if(recordType==="student")Object.assign(values,{institution,department,study_level:studyLevel,student_number:studentNumber});
+    const keys=["user_id",...Object.keys(values)],params=[userId,...Object.values(values)],slots=params.map((_,i)=>"$"+(i+1));
+    const inserted=await authDatabasePool.query("INSERT INTO public.stc_profiles("+keys.map(k=>'"'+k+'"').join(",")+") VALUES("+slots.join(",")+") RETURNING *",params);
+    await audit(req.user,mode==="create_account"?"create_account_and_record":"link_existing_account",resource,userId,{email:account.rows[0].email});
+    return res.status(201).json({item:{...inserted.rows[0],email:account.rows[0].email,login_status:"Login account linked"}});
+  } catch(error) { return sendError(res,error,400); }
+});
 app.post("/api/admin/:resource", requireStaff, async (req, res) => {
   const resource = req.params.resource;
   const table = adminTables[resource];
@@ -1714,10 +1755,16 @@ app.post("/api/admin/profiles/:id/status", requireStaff, async (req,res) => {
   } catch(error) { return sendError(res,error,500); }
 });
 
+async function ensureDirectoryRecordSchema() {
+  await authDatabasePool.query("CREATE TABLE IF NOT EXISTS public.stc_directory_records (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), record_type TEXT NOT NULL CHECK (record_type IN ('profile','student','client')), user_id UUID NULL REFERENCES auth.\"user\"(id) ON DELETE SET NULL, full_name TEXT NOT NULL, email TEXT, phone TEXT, company TEXT, institution TEXT, department TEXT, study_level TEXT, student_number TEXT, created_by UUID, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), CONSTRAINT stc_directory_records_student_number_unique UNIQUE (student_number))");
+  await authDatabasePool.query("CREATE UNIQUE INDEX IF NOT EXISTS stc_directory_records_type_user_unique ON public.stc_directory_records(record_type,user_id) WHERE user_id IS NOT NULL");
+  await authDatabasePool.query("CREATE INDEX IF NOT EXISTS stc_directory_records_type_created_idx ON public.stc_directory_records(record_type,created_at DESC)");
+}
 app.use("/api", (_req, res) => res.status(404).json({ error: "API route not found." }));
 app.get("/{*splat}", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "index.html")));
 ensureStaffPermissionSchema().then(async () => {
   await authDatabasePool.query("CREATE TABLE IF NOT EXISTS public.stc_account_controls (user_id TEXT PRIMARY KEY,status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','suspended','locked')),reason TEXT,updated_by TEXT,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
+  await ensureDirectoryRecordSchema();
   app.listen(PORT, () => console.log("Stanley Tech Connect platform listening on " + PORT));
 }).catch(error => {
   console.error("STC staff permission schema initialization failed:", error);

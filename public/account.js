@@ -312,7 +312,7 @@
   function bindAdminResource(items,resource) {
     const rootEl=root(), fields=adminEditableFields[resource]||[];
     const search=$("#stcResourceSearch",rootEl), body=$("#stcResourceRows",rootEl), pageLabel=$("#stcResourcePage",rootEl);
-    const roleFilter=$("#stcStaffRoleFilter",rootEl), statusFilter=$("#stcStaffStatusFilter",rootEl), profileTypeFilter=$("#stcProfileTypeFilter",rootEl), profileCompletionFilter=$("#stcProfileCompletionFilter",rootEl), studentInstitutionFilter=$("#stcStudentInstitutionFilter",rootEl), studentDepartmentFilter=$("#stcStudentDepartmentFilter",rootEl), studentLevelFilter=$("#stcStudentLevelFilter",rootEl);
+    const roleFilter=$("#stcStaffRoleFilter",rootEl), statusFilter=$("#stcStaffStatusFilter",rootEl), profileTypeFilter=$("#stcProfileTypeFilter",rootEl), profileCompletionFilter=$("#stcProfileCompletionFilter",rootEl), profileStatusFilter=$("#stcProfileStatusFilter",rootEl), studentInstitutionFilter=$("#stcStudentInstitutionFilter",rootEl), studentDepartmentFilter=$("#stcStudentDepartmentFilter",rootEl), studentLevelFilter=$("#stcStudentLevelFilter",rootEl);
     const pageSize=10; let page=0, filtered=items.slice();
     const applyFilters=()=>{
       const q=(search?.value||"").trim().toLowerCase(), role=roleFilter?.value||"", status=statusFilter?.value||"", profileType=profileTypeFilter?.value||"", profileCompletion=profileCompletionFilter?.value||"";
@@ -321,11 +321,11 @@
         const matchesRole=!role||item.role===role;
         const matchesStatus=!status||(status==="active"?item.is_active===true:item.is_active===false);
         const matchesProfileType=!profileType||(profileType==="admin"?Boolean(item.staff_role||item.email?.toLowerCase()==="stanleytechconnect@gmail.com"):item.account_type===profileType);
-        const matchesProfileCompletion=!profileCompletion||(profileCompletion==="complete"?item.profile_complete===true:item.profile_complete===false);
+        const matchesProfileCompletion=!profileCompletion||(profileCompletion==="complete"?item.profile_complete===true:item.profile_complete===false);\n        const matchesProfileStatus=!profileStatusFilter?.value||item.account_status===profileStatusFilter.value;
         const matchesInstitution=!studentInstitutionFilter?.value||item.institution===studentInstitutionFilter.value;
         const matchesDepartment=!studentDepartmentFilter?.value||item.department===studentDepartmentFilter.value;
         const matchesLevel=!studentLevelFilter?.value||item.study_level===studentLevelFilter.value;
-        return matchesSearch&&matchesRole&&matchesStatus&&matchesProfileType&&matchesProfileCompletion&&matchesInstitution&&matchesDepartment&&matchesLevel;
+        return matchesSearch&&matchesRole&&matchesStatus&&matchesProfileType&&matchesProfileCompletion&&matchesProfileStatus&&matchesInstitution&&matchesDepartment&&matchesLevel;
       });
       page=0;renderRows();
     };
@@ -345,7 +345,7 @@
     roleFilter?.addEventListener("change",applyFilters);
     statusFilter?.addEventListener("change",applyFilters);
     profileTypeFilter?.addEventListener("change",applyFilters);
-    profileCompletionFilter?.addEventListener("change",applyFilters);
+    profileCompletionFilter?.addEventListener("change",applyFilters);profileStatusFilter?.addEventListener("change",applyFilters);
     studentInstitutionFilter?.addEventListener("change",applyFilters);studentDepartmentFilter?.addEventListener("change",applyFilters);studentLevelFilter?.addEventListener("change",applyFilters);
     $("#stcResourcePrev",rootEl)?.addEventListener("click",()=>{page=Math.max(0,page-1);renderRows();});
     $("#stcResourceNext",rootEl)?.addEventListener("click",()=>{if((page+1)*pageSize<filtered.length)page++;renderRows();});
@@ -522,7 +522,7 @@
         const heading = resourceNames[requestedResource] || requestedResource;
         const profileColumnLabels={full_name:"Full name",email:"Email address",account_type:"Account category",phone:"Phone",institution:"Institution / Company",department:"Department",student_number:"Student number"};
         const columns = keys.slice(0,requestedResource==="profiles"?8:7).map(key=>'<th>'+esc(requestedResource==="profiles"?(profileColumnLabels[key]||key):key.replaceAll("_"," "))+'</th>').join("");
-        const profileFilters=requestedResource==="profiles"?'<select id="stcProfileTypeFilter" aria-label="Filter by account type"><option value="">All account types</option><option value="student">Students</option><option value="client">Clients</option><option value="admin">Administrators</option><option value="unclassified">Unclassified</option></select><select id="stcProfileCompletionFilter" aria-label="Filter by profile completion"><option value="">All profile states</option><option value="complete">Profile complete</option><option value="incomplete">Profile incomplete</option></select>':"";
+        const profileFilters=requestedResource==="profiles"?'<select id="stcProfileTypeFilter" aria-label="Filter by account type"><option value="">All account types</option><option value="student">Students</option><option value="client">Clients</option><option value="admin">Administrators</option><option value="unclassified">Unclassified</option></select><select id="stcProfileCompletionFilter" aria-label="Filter by profile completion"><option value="">All profile states</option><option value="complete">Profile complete</option><option value="incomplete">Profile incomplete</option></select><select id="stcProfileStatusFilter" aria-label="Filter by access status"><option value="">All access statuses</option><option value="active">Active</option><option value="suspended">Suspended</option><option value="locked">Locked</option></select>':"";
         const studentFilters=requestedResource==="students"?[["stcStudentInstitutionFilter","All institutions","institution"],["stcStudentDepartmentFilter","All departments","department"],["stcStudentLevelFilter","All study levels","study_level"]].map(([id,label,key])=>'<select id="'+id+'" aria-label="'+label+'"><option value="">'+label+'</option>'+[...new Set(items.map(x=>x[key]).filter(Boolean))].sort().map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("")+'</select>').join(""):"";
         const profileActivity=requestedResource==="profiles"?'<section class="stc-profile-activity stc-dash-panel"><div class="stc-admin-panel-heading"><div><h3>Profile management history</h3><p>Recent profile creation, edits and deletions.</p></div></div><div id="stcProfileActivity"><p class="stc-dash-empty">Loading profile activity…</p></div></section>':"";
         const profileSummary=requestedResource==="profiles"?'<section class="stc-profile-summary">'+metric("Total accounts",items.length)+metric("Administrators",items.filter(x=>x.staff_role||x.email?.toLowerCase()==="stanleytechconnect@gmail.com").length)+metric("Students",items.filter(x=>x.account_type==="student").length)+metric("Clients",items.filter(x=>x.account_type==="client").length)+'</section>':"";

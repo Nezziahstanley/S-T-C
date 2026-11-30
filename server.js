@@ -216,6 +216,7 @@ async function ensureStaffPermissionSchema() {
     }
   }
   await authDatabasePool.query("UPDATE public.stc_role_permissions SET can_create=TRUE, can_read=TRUE, can_update=TRUE, can_delete=TRUE, updated_at=NOW() WHERE role_key='manager' AND resource_key IN ('profiles','students')");
+  await authDatabasePool.query("UPDATE public.stc_role_permissions SET can_create=TRUE, updated_at=NOW() WHERE role_key='manager' AND resource_key='enrollments'");
   if (rows.length) {
     const values = [];
     const params = [];

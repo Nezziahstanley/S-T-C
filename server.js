@@ -1141,10 +1141,14 @@ app.post("/api/admin/students", requireStaff, async (req,res)=>{
   const userId=clean(req.body?.user_id),fullName=clean(req.body?.full_name),institution=clean(req.body?.institution),department=clean(req.body?.department),studyLevel=clean(req.body?.study_level),phone=clean(req.body?.phone);
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId))return res.status(400).json({error:"Select a valid existing STC account."});
   if(!fullName||!institution||!department||!studyLevel)return res.status(400).json({error:"Full name, institution, department and study level are required."});
+  if(fullName.length>120||phone.length>40||institution.length>180||department.length>160||studyLevel.length>80)return res.status(400).json({error:"One or more student fields exceed the allowed length."});
   try{
     const account=await authDatabasePool.query('SELECT id FROM auth."user" WHERE id=$1',[userId]);
     if(!account.rowCount)return res.status(404).json({error:"The selected STC account was not found."});
     const studentNumber=clean(req.body?.student_number)||("STC-STU-"+crypto.randomUUID().slice(0,8).toUpperCase());
+    if(studentNumber.length>40)return res.status(400).json({error:"Student number must be 40 characters or fewer."});
+    const duplicateNumber=await authDatabasePool.query("SELECT user_id FROM public.stc_profiles WHERE student_number=$1 AND user_id<>$2 LIMIT 1",[studentNumber,userId]);
+    if(duplicateNumber.rowCount)return res.status(409).json({error:"That student number is already assigned to another account."});
     const result=await authDatabasePool.query(`
       INSERT INTO public.stc_profiles (user_id,full_name,phone,account_type,institution,department,study_level,student_number)
       VALUES ($1,$2,$3,'student',$4,$5,$6,$7)
@@ -1222,9 +1226,12 @@ app.patch("/api/admin/students/:id", requireStaff, async (req,res)=>{
   const payload=Object.fromEntries(allowed.filter(k=>req.body?.[k]!==undefined).map(k=>[k,clean(req.body[k])]));
   if(!Object.keys(payload).length)return res.status(400).json({error:"No student fields supplied."});
   if(payload.full_name!==undefined&&!payload.full_name)return res.status(400).json({error:"Student name cannot be empty."});
+  if(payload.student_number!==undefined&&payload.student_number.length>40)return res.status(400).json({error:"Student number must be 40 characters or fewer."});
+  if(payload.full_name?.length>120||payload.phone?.length>40||payload.institution?.length>180||payload.department?.length>160||payload.study_level?.length>80)return res.status(400).json({error:"One or more student fields exceed the allowed length."});
   if(["institution","department","study_level"].some(k=>payload[k]!==undefined&&!payload[k]))return res.status(400).json({error:"Institution, department and study level cannot be empty."});
   const keys=Object.keys(payload),values=[...Object.values(payload),userId];
   try{
+    if(payload.student_number){const duplicate=await authDatabasePool.query("SELECT user_id FROM public.stc_profiles WHERE student_number=$1 AND user_id<>$2 LIMIT 1",[payload.student_number,userId]);if(duplicate.rowCount)return res.status(409).json({error:"That student number is already assigned to another student."});}
     const assignments=keys.map((key,index)=>key+"=$"+(index+1)).join(",");
     const result=await authDatabasePool.query("UPDATE public.stc_profiles SET "+assignments+",updated_at=NOW() WHERE user_id=$"+values.length+" AND account_type='student' RETURNING *",values);
     if(!result.rowCount)return res.status(404).json({error:"Student record not found."});
@@ -1301,6 +1308,17 @@ app.delete("/api/admin/:resource/:id", requireStaff, async (req,res,next) => {
       if(!result.rowCount)return res.status(404).json({error:"Profile not found."});
       await audit(req.user,"delete","profiles",userId,{scope:"profile_only",login_account_retained:true});
       return res.json({message:"Profile deleted. The STC login account and authentication data remain intact."});
+    }catch(error){return sendError(res,error,400);}
+  }
+  if(resource==="students"){
+    if(!(await staffCan(req,"students","delete")))return res.status(403).json({error:"Your staff role cannot delete student records."});
+    const userId=clean(req.params.id);
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId))return res.status(400).json({error:"Invalid student account ID."});
+    try{
+      const result=await authDatabasePool.query("DELETE FROM public.stc_profiles WHERE user_id=$1 AND account_type='student' RETURNING user_id,student_number",[userId]);
+      if(!result.rowCount)return res.status(404).json({error:"Student record not found."});
+      await audit(req.user,"delete","students",userId,{student_number:result.rows[0].student_number,scope:"student_profile_only",login_account_retained:true});
+      return res.json({message:"Student record deleted. The STC login account and authentication data remain active."});
     }catch(error){return sendError(res,error,400);}
   }
   if(resource==="staff") return next();

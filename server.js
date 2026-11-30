@@ -1023,7 +1023,7 @@ app.get("/api/admin/profiles/accounts", requireStaff, async (req,res) => {
   if(term.length>120)return res.status(400).json({error:"Search text is too long."});
   try{
     const pattern="%"+term+"%";
-    const result=await authDatabasePool.query('SELECT u.id,u.email,u.name,p.full_name,p.account_type FROM auth."user" u LEFT JOIN public.stc_profiles p ON p.user_id=u.id WHERE u.email ILIKE $1 OR u.name ILIKE $1 OR p.full_name ILIKE $1 ORDER BY COALESCE(NULLIF(p.full_name, \'\'),u.name),u.email LIMIT 12',[pattern]);
+    const result=await authDatabasePool.query('SELECT u.id,u.email,u.name,p.full_name,p.account_type FROM auth."user" u LEFT JOIN public.stc_profiles p ON p.user_id=u.id WHERE (u.email ILIKE $1 OR u.name ILIKE $1 OR p.full_name ILIKE $1) AND (p.user_id IS NULL OR p.account_type IS NULL) ORDER BY COALESCE(NULLIF(p.full_name, \'\'),u.name),u.email LIMIT 200',[pattern]);
     return res.json({accounts:result.rows.map(row=>({user_id:row.id,name:row.full_name||row.name||"Name not provided",email:row.email,account_type:row.account_type||"Profile incomplete"}))});
   }catch(error){return sendError(res,error,500);}
 });

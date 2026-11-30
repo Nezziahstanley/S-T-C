@@ -89,6 +89,11 @@ async function verifiedUser(req) {
 async function requireUser(req, res, next) {
   const user = await verifiedUser(req);
   if (!user) return res.status(401).json({ error: "Please sign in to continue." });
+  try {
+    const control = await authDatabasePool.query("SELECT status FROM public.stc_account_controls WHERE user_id=$1",[user.id]);
+    const status = control.rows[0]?.status || "active";
+    if (status !== "active") return res.status(403).json({error:status === "locked" ? "This STC account is locked. Contact an administrator." : "This STC account is suspended. Contact an administrator.",account_status:status});
+  } catch (error) { return sendError(res,error,500); }
   req.user = user;
   next();
 }
@@ -909,10 +914,12 @@ app.get("/api/admin/profiles", requireStaff, async (req,res) => {
         p.phone, p.company, p.institution, p.department, p.study_level, p.student_number,
         u."emailVerified" AS email_verified, u."createdAt" AS created_at,
         sr.role AS staff_role, sr.is_active AS staff_active, (p.user_id IS NOT NULL) AS has_profile,
+        COALESCE(ac.status,'active') AS account_status, ac.reason AS status_reason,
         (NULLIF(BTRIM(p.full_name),'') IS NOT NULL AND NULLIF(BTRIM(p.phone),'') IS NOT NULL AND p.account_type IS NOT NULL) AS profile_complete
       FROM auth."user" u
       LEFT JOIN public.stc_profiles p ON p.user_id = u.id
       LEFT JOIN public.stc_staff_roles sr ON sr.user_id = u.id
+      LEFT JOIN public.stc_account_controls ac ON ac.user_id = u.id
       ${where.length ? "WHERE "+where.join(" AND ") : ""}
       ORDER BY u."createdAt" DESC NULLS LAST
       LIMIT 500
@@ -1602,9 +1609,26 @@ app.post("/api/admin/payments/:id/verify", requireStaff, async (req, res) => {
   res.json({ payment:data, message:decision === "approve" ? "Payment verified." : "Receipt rejected." });
 });
 
+app.post("/api/admin/profiles/:id/status", requireStaff, async (req,res) => {
+  if (req.staffRole !== "super_admin") return res.status(403).json({error:"Only the Super Admin can change account access."});
+  const userId=clean(req.params.id), status=clean(req.body?.status), reason=clean(req.body?.reason).slice(0,500);
+  if (!/^[0-9a-f-]{36}$/i.test(userId)) return res.status(400).json({error:"Invalid account identifier."});
+  if (!["active","suspended","locked"].includes(status)) return res.status(400).json({error:"Choose Active, Suspended or Locked."});
+  if (userId===req.user.id) return res.status(400).json({error:"You cannot change your own Super Admin status."});
+  try {
+    const account=await authDatabasePool.query('SELECT id,email FROM auth."user" WHERE id=$1 LIMIT 1',[userId]);
+    if (!account.rows[0]) return res.status(404).json({error:"Account not found."});
+    if (adminEmail && clean(account.rows[0].email).toLowerCase()===adminEmail) return res.status(403).json({error:"The primary Super Admin account is protected."});
+    await authDatabasePool.query("INSERT INTO public.stc_account_controls (user_id,status,reason,updated_by,updated_at) VALUES ($1,$2,$3,$4,NOW()) ON CONFLICT (user_id) DO UPDATE SET status=EXCLUDED.status,reason=EXCLUDED.reason,updated_by=EXCLUDED.updated_by,updated_at=NOW()",[userId,status,reason||null,req.user.id]);
+    await audit(req.user,"account_status_"+status,"profiles",userId,{email:account.rows[0].email,reason});
+    res.json({message:"Account status updated.",status});
+  } catch(error) { return sendError(res,error,500); }
+});
+
 app.use("/api", (_req, res) => res.status(404).json({ error: "API route not found." }));
 app.get("/{*splat}", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "index.html")));
-ensureStaffPermissionSchema().then(() => {
+ensureStaffPermissionSchema().then(async () => {
+  await authDatabasePool.query("CREATE TABLE IF NOT EXISTS public.stc_account_controls (user_id TEXT PRIMARY KEY,status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','suspended','locked')),reason TEXT,updated_by TEXT,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
   app.listen(PORT, () => console.log("Stanley Tech Connect platform listening on " + PORT));
 }).catch(error => {
   console.error("STC staff permission schema initialization failed:", error);

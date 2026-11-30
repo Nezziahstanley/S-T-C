@@ -321,7 +321,8 @@
         const matchesRole=!role||item.role===role;
         const matchesStatus=!status||(status==="active"?item.is_active===true:item.is_active===false);
         const matchesProfileType=!profileType||(profileType==="admin"?Boolean(item.staff_role||item.email?.toLowerCase()==="stanleytechconnect@gmail.com"):item.account_type===profileType);
-        const matchesProfileCompletion=!profileCompletion||(profileCompletion==="complete"?item.profile_complete===true:item.profile_complete===false);\n        const matchesProfileStatus=!profileStatusFilter?.value||item.account_status===profileStatusFilter.value;
+        const matchesProfileCompletion=!profileCompletion||(profileCompletion==="complete"?item.profile_complete===true:item.profile_complete===false);
+        const matchesProfileStatus=!profileStatusFilter?.value||item.account_status===profileStatusFilter.value;
         const matchesInstitution=!studentInstitutionFilter?.value||item.institution===studentInstitutionFilter.value;
         const matchesDepartment=!studentDepartmentFilter?.value||item.department===studentDepartmentFilter.value;
         const matchesLevel=!studentLevelFilter?.value||item.study_level===studentLevelFilter.value;

@@ -123,7 +123,7 @@ async function requireStaff(req, res, next) {
 
 const permissionResources = ["profiles","students","clients","enrollments","certificates","awards","enquiries","projects","quotes","invoices","payments","tickets","services","posts","portfolio","media"];
 const permissionCapabilities = {
-  profiles:{create:true,read:true,update:true,delete:true},students:{read:true},clients:{read:true},
+  profiles:{create:true,read:true,update:true,delete:true},students:{create:true,read:true,update:true,delete:true},clients:{read:true},
   enrollments:{read:true,update:true,delete:true},
   certificates:{read:true,update:true,delete:true},awards:{read:true,update:true,delete:true},
   enquiries:{read:true,update:true},
@@ -206,7 +206,7 @@ async function ensureStaffPermissionSchema() {
       rows.push([roleKey,resource,canCreate,canRead,canUpdate,canDelete]);
     }
   }
-  await authDatabasePool.query("UPDATE public.stc_role_permissions SET can_create=TRUE, can_read=TRUE, can_update=TRUE, can_delete=TRUE, updated_at=NOW() WHERE role_key='manager' AND resource_key='profiles'");
+  await authDatabasePool.query("UPDATE public.stc_role_permissions SET can_create=TRUE, can_read=TRUE, can_update=TRUE, can_delete=TRUE, updated_at=NOW() WHERE role_key='manager' AND resource_key IN ('profiles','students')");
   if (rows.length) {
     const values = [];
     const params = [];
@@ -926,14 +926,42 @@ app.get("/api/admin/profiles", requireStaff, async (req,res) => {
 });
 app.get("/api/admin/students", requireStaff, async (req,res) => {
   if (!(await staffCan(req,"students","read"))) return res.status(403).json({error:"Your staff role cannot access student records."});
-  const {data:profiles,error}=await db.from("stc_profiles").select("user_id,full_name,account_type,institution,department,study_level,student_number").order("full_name").limit(300);
-  if(error)return sendError(res,error,500);
-  const ids=(profiles||[]).map(p=>p.user_id);
-  const {data:enrollments,enrollError}=ids.length?await db.from("stc_training_enrollments").select("id,user_id,course_name,status,created_at").in("user_id",ids).order("created_at",{ascending:false}):{data:[],error:null};
-  if(enrollError)return sendError(res,enrollError,500);
-  const {data:projects,error:projectError}=ids.length?await db.from("stc_projects").select("id,client_user_id,title,service,status").in("client_user_id",ids).eq("status","completed"):{data:[],error:null};
-  if(projectError)return sendError(res,projectError,500);
-  res.json({items:(profiles||[]).map(p=>({...p,training_count:(enrollments||[]).filter(e=>e.user_id===p.user_id).length,completed_projects_count:(projects||[]).filter(x=>x.client_user_id===p.user_id).length}))});
+  try {
+    const result=await authDatabasePool.query(`
+      SELECT p.user_id,p.full_name,p.phone,p.institution,p.department,p.study_level,p.student_number,
+        u.email,u."emailVerified" AS email_verified,u."createdAt" AS created_at
+      FROM public.stc_profiles p JOIN auth."user" u ON u.id=p.user_id
+      WHERE p.account_type='student' ORDER BY p.full_name ASC LIMIT 500
+    `);
+    const ids=result.rows.map(p=>p.user_id);
+    const [enrollments,projects]=await Promise.all([
+      ids.length?db.from("stc_training_enrollments").select("id,user_id,course_name,status,created_at").in("user_id",ids):Promise.resolve({data:[],error:null}),
+      ids.length?db.from("stc_projects").select("id,client_user_id,status").in("client_user_id",ids).eq("status","completed"):Promise.resolve({data:[],error:null})
+    ]);
+    if(enrollments.error||projects.error)return sendError(res,enrollments.error||projects.error,500);
+    res.json({items:result.rows.map(p=>({...p,training_count:(enrollments.data||[]).filter(e=>e.user_id===p.user_id).length,completed_projects_count:(projects.data||[]).filter(x=>x.client_user_id===p.user_id).length}))});
+  } catch(error){return sendError(res,error,500);}
+});
+app.get("/api/admin/students/accounts", requireStaff, async (req,res) => {
+  if (!(await staffCan(req,"students","create"))) return res.status(403).json({error:"Your staff role cannot add students."});
+  const q="%"+clean(req.query.q)+"%";
+  try{
+    const result=await authDatabasePool.query(`
+      SELECT u.id AS user_id,u.name,u.email,p.account_type
+      FROM auth."user" u LEFT JOIN public.stc_profiles p ON p.user_id=u.id
+      WHERE (u.name ILIKE $1 OR u.email ILIKE $1 OR p.full_name ILIKE $1)
+        AND (p.user_id IS NULL OR p.account_type IS DISTINCT FROM 'student')
+      ORDER BY u."createdAt" DESC LIMIT 12
+    `,[q]);
+    res.json({accounts:result.rows});
+  }catch(error){return sendError(res,error,500);}
+});
+app.get("/api/admin/students/activity", requireStaff, async (req,res)=>{
+  if(!(await staffCan(req,"students","read")))return res.status(403).json({error:"Your staff role cannot view student activity."});
+  try{
+    const result=await authDatabasePool.query("SELECT id,actor,action,entity_id,details,created_at FROM public.stc_audit_logs WHERE entity='students' ORDER BY created_at DESC LIMIT 30");
+    res.json({items:result.rows});
+  }catch(error){return sendError(res,error,500);}
 });
 app.get("/api/admin/clients", requireStaff, async (req,res) => {
   if (!(await staffCan(req,"clients","read"))) return res.status(403).json({error:"Your staff role cannot access client records."});
@@ -1108,6 +1136,24 @@ app.get("/api/admin/:resource", requireStaff, async (req, res) => {
   if (error) return sendError(res, error, 500);
   res.json({ items: data || [] });
 });
+app.post("/api/admin/students", requireStaff, async (req,res)=>{
+  if(!(await staffCan(req,"students","create")))return res.status(403).json({error:"Your staff role cannot add students."});
+  const userId=clean(req.body?.user_id),fullName=clean(req.body?.full_name),institution=clean(req.body?.institution),department=clean(req.body?.department),studyLevel=clean(req.body?.study_level),phone=clean(req.body?.phone);
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId))return res.status(400).json({error:"Select a valid existing STC account."});
+  if(!fullName||!institution||!department||!studyLevel)return res.status(400).json({error:"Full name, institution, department and study level are required."});
+  try{
+    const account=await authDatabasePool.query('SELECT id FROM auth."user" WHERE id=$1',[userId]);
+    if(!account.rowCount)return res.status(404).json({error:"The selected STC account was not found."});
+    const studentNumber=clean(req.body?.student_number)||("STC-STU-"+crypto.randomUUID().slice(0,8).toUpperCase());
+    const result=await authDatabasePool.query(`
+      INSERT INTO public.stc_profiles (user_id,full_name,phone,account_type,institution,department,study_level,student_number)
+      VALUES ($1,$2,$3,'student',$4,$5,$6,$7) ON CONFLICT (user_id) DO NOTHING RETURNING *
+    `,[userId,fullName,phone||null,institution,department,studyLevel,studentNumber]);
+    if(!result.rowCount)return res.status(409).json({error:"This account already has a profile. Use User Profiles to review it first."});
+    await audit(req.user,"create","students",userId,{student_number:studentNumber});
+    res.status(201).json({item:result.rows[0]});
+  }catch(error){return sendError(res,error,400);}
+});
 app.post("/api/admin/:resource", requireStaff, async (req, res) => {
   const resource = req.params.resource;
   const table = adminTables[resource];
@@ -1165,6 +1211,394 @@ app.post("/api/admin/:resource", requireStaff, async (req, res) => {
   if (error) return sendError(res, error, 400);
   await audit(req.user, "create", resource, data.id, { fields: Object.keys(payload) });
   res.status(201).json({ item: data });
+});
+app.patch("/api/admin/students/:id", requireStaff, async (req,res)=>{
+  if(!(await staffCan(req,"students","update")))return res.status(403).json({error:"Your staff role cannot edit students."});
+  const userId=clean(req.params.id);
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId))return res.status(400).json({error:"Invalid student account ID."});
+  const allowed=["full_name","phone","institution","department","study_level","student_number"];
+  const payload=Object.fromEntries(allowed.filter(k=>req.body?.[k]!==undefined).map(k=>[k,clean(req.body[k])]));
+  if(!Object.keys(payload).length)return res.status(400).json({error:"No student fields supplied."});
+  if(payload.full_name!==undefined&&!payload.full_name)return res.status(400).json({error:"Student name cannot be empty."});
+  if(["institution","department","study_level"].some(k=>payload[k]!==undefined&&!payload[k]))return res.status(400).json({error:"Institution, department and study level cannot be empty."});
+  const keys=Object.keys(payload),values=[...Object.values(payload),userId];
+  try{
+    const result=await authDatabasePool.query("UPDATE public.stc_profiles SET "+keys.map((k,i)=>'"'+k+'"=
+  const resource = req.params.resource;
+  const table = adminTables[resource];
+  if (resource === "profiles") {
+    if (!(await staffCan(req,"profiles","update"))) return res.status(403).json({error:"Your staff role cannot edit user profiles."});
+    const userId=clean(req.params.id);
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId))return res.status(400).json({error:"Invalid profile account ID."});
+    const allowed=["full_name","phone","company","account_type","institution","department","study_level","student_number"];
+    const payload=Object.fromEntries(allowed.filter(key=>req.body?.[key]!==undefined).map(key=>[key,req.body[key]===null?null:String(req.body[key]).trim()]));
+    if(payload.account_type!==undefined&&!["student","client"].includes(payload.account_type))return res.status(400).json({error:"Choose Student or Client as the account type."});
+    if(payload.full_name!==undefined&&!payload.full_name)return res.status(400).json({error:"Full name cannot be empty."});
+    if(!Object.keys(payload).length)return res.status(400).json({error:"No profile fields were supplied."});
+    const sets=Object.keys(payload).map((key,i)=>'"'+key+'"=$'+(i+1)), values=[...Object.values(payload),userId];
+    try {
+      const result=await authDatabasePool.query("UPDATE public.stc_profiles SET "+sets.join(",")+", updated_at=NOW() WHERE user_id=$"+values.length+" RETURNING *",values);
+      if(!result.rowCount)return res.status(404).json({error:"Profile not found. Create a profile for this account first."});
+      await audit(req.user,"update","profiles",userId,{fields:Object.keys(payload)});
+      return res.json({item:result.rows[0]});
+    }catch(error){return sendError(res,error,400);}
+  }
+  if (!table || resource === "profiles") return res.status(403).json({ error: "This resource cannot be edited here." });
+  if (resource === "staff") {
+    if (req.staffRole !== "super_admin") return res.status(403).json({ error: "Only the CEO administrator can manage staff roles." });
+    if (req.params.id === req.user.id) return res.status(409).json({ error: "You cannot change or suspend your own administrator access." });
+    const payload = {};
+    if (typeof req.body?.role === "string") { const roleCheck=await db.from("stc_staff_role_definitions").select("role_key").eq("role_key",req.body.role).maybeSingle(); if(roleCheck.data) payload.role=req.body.role; }
+    if (typeof req.body?.is_active === "boolean") payload.is_active = req.body.is_active;
+    if (!Object.keys(payload).length) return res.status(400).json({ error: "No valid staff fields supplied." });
+    const { data, error } = await db.from("stc_staff_roles").update(payload).eq("user_id", req.params.id).select("*").maybeSingle();
+    if (error) return sendError(res, error, 400);
+    if (!data) return res.status(404).json({ error: "Staff record not found." });
+    await audit(req.user, "update_staff_role", "staff", req.params.id, payload);
+    return res.json({ item: data });
+  }
+  if (!(await staffCan(req, resource, "update"))) return res.status(403).json({ error: "Your staff role cannot edit this section." });
+  const editable = {
+    certificates: ["status"], awards: ["status"], enrollments: ["status", "supervisor", "study_level", "placement_duration"], enquiries: ["status"], projects: ["title", "description", "service", "status", "progress", "start_date", "due_date"],
+    quotes: ["title", "description", "amount", "currency", "status", "valid_until"],
+    invoices: ["description", "amount", "currency", "status", "due_date"],
+    tickets: ["status", "priority"],
+    services: ["name", "summary", "description", "active", "sort_order"],
+    posts: ["title", "excerpt", "body", "status", "published_at"],
+    portfolio: ["title", "category", "summary", "details", "url", "featured"],
+    media: ["title", "description", "category", "is_featured", "is_published"]
+  }[resource];
+  if (!editable) return res.status(404).json({ error: "Unknown admin resource." });
+  const payload = Object.fromEntries(editable.filter(key => req.body?.[key] !== undefined).map(key => [key, req.body[key]]));
+  if (["certificates","awards"].includes(resource) && !["draft","issued","revoked"].includes(payload.status)) return res.status(400).json({error:"Credential status must be draft, issued or revoked."});
+  if (resource === "invoices" && payload.status === "paid") {
+    return res.status(400).json({ error: "Invoices are marked paid only after server-side payment verification." });
+  }
+  if (!Object.keys(payload).length) return res.status(400).json({ error: "No editable fields supplied." });
+  const { data, error } = await db.from(table).update(payload).eq("id", Number(req.params.id)).select("*").maybeSingle();
+  if (error) return sendError(res, error, 400);
+  if (!data) return res.status(404).json({ error: "Record not found." });
+  await audit(req.user, "update", resource, req.params.id, { fields: Object.keys(payload) });
+  res.json({ item: data });
+});
+app.delete("/api/admin/students/:id", requireStaff, async (req,res)=>{
+  if(!(await staffCan(req,"students","delete")))return res.status(403).json({error:"Your staff role cannot delete student records."});
+  const userId=clean(req.params.id);
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId))return res.status(400).json({error:"Invalid student account ID."});
+  try{
+    const result=await authDatabasePool.query("DELETE FROM public.stc_profiles WHERE user_id=$1 AND account_type='student' RETURNING user_id,student_number",[userId]);
+    if(!result.rowCount)return res.status(404).json({error:"Student record not found."});
+    await audit(req.user,"delete","students",userId,{student_number:result.rows[0].student_number,scope:"student_profile_only",login_account_retained:true});
+    res.json({message:"Student record removed. The STC login account remains active."});
+  }catch(error){return sendError(res,error,400);}
+});
+app.delete("/api/admin/:resource/:id", requireStaff, async (req,res,next) => {
+  const resource=req.params.resource, table=adminTables[resource];
+  if(resource==="profiles"){
+    if(!(await staffCan(req,"profiles","delete")))return res.status(403).json({error:"Your staff role cannot delete user profiles."});
+    const userId=clean(req.params.id);
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId))return res.status(400).json({error:"Invalid profile account ID."});
+    try{
+      const result=await authDatabasePool.query("DELETE FROM public.stc_profiles WHERE user_id=$1 RETURNING user_id",[userId]);
+      if(!result.rowCount)return res.status(404).json({error:"Profile not found."});
+      await audit(req.user,"delete","profiles",userId,{scope:"profile_only",login_account_retained:true});
+      return res.json({message:"Profile deleted. The STC login account and authentication data remain intact."});
+    }catch(error){return sendError(res,error,400);}
+  }
+  if(resource==="staff") return next();
+  const deletable=new Set(["projects","quotes","invoices","tickets","services","posts","portfolio","enrollments","certificates","awards","media"]);
+  if(!table || !deletable.has(resource))return res.status(403).json({error:"Records in this section cannot be deleted from the dashboard."});
+  if(!(await staffCan(req,resource,"delete")))return res.status(403).json({error:"Your role does not have delete permission for this section."});
+  const id=Number(req.params.id);
+  if(!Number.isInteger(id)||id<1)return res.status(400).json({error:"Invalid record ID."});
+  const {data,error}=await db.from(table).delete().eq("id",id).select("id").maybeSingle();
+  if(error)return sendError(res,error,400);
+  if(!data)return res.status(404).json({error:"Record not found."});
+  await audit(req.user,"delete",resource,id,{});
+  res.json({message:"Record deleted."});
+});
+app.delete("/api/admin/staff/:id", requireStaff, async (req, res) => {
+  if (req.staffRole !== "super_admin") return res.status(403).json({ error: "Only the CEO administrator can remove staff access." });
+  const userId = clean(req.params.id);
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId)) return res.status(400).json({ error: "Invalid staff account." });
+  if (userId === req.user.id) return res.status(409).json({ error: "You cannot remove your own administrator access." });
+  const { data, error } = await db.from("stc_staff_roles").delete().eq("user_id", userId).select("user_id,role").maybeSingle();
+  if (error) return sendError(res, error, 400);
+  if (!data) return res.status(404).json({ error: "Staff record not found." });
+  await audit(req.user, "remove_staff_access", "staff", userId, { previous_role: data.role });
+  return res.json({ message: "Staff access removed. The STC account itself was not deleted." });
+});
+
+app.post("/api/admin/media/upload", requireStaff, async (req, res) => {
+  if (!(await staffCan(req, "media", "create"))) return res.status(403).json({ error: "Your staff role cannot upload media." });
+  const title = clean(req.body?.title);
+  const category = clean(req.body?.category) || "STC";
+  const filename = clean(req.body?.filename);
+  const contentType = clean(req.body?.content_type);
+  const base64 = clean(req.body?.base64);
+  if (!title || !filename || !base64 || !/^image\/(jpeg|png|webp|gif)$/.test(contentType)) {
+    return res.status(400).json({ error: "Upload a JPG, PNG, WEBP or GIF image with a title." });
+  }
+  const bytes = Buffer.from(base64.replace(/^data:[^;]+;base64,/, ""), "base64");
+  if (!bytes.length || bytes.length > 8 * 1024 * 1024) return res.status(400).json({ error: "Image must be smaller than 8 MB." });
+  const extension = contentType.split("/")[1].replace("jpeg", "jpg");
+  const key = "gallery/" + crypto.randomUUID() + "." + extension;
+  const { error: uploadError } = await db.storage.from("stc-media").upload(key, bytes, { contentType, upsert: false });
+  if (uploadError) return sendError(res, uploadError, 400);
+  const { data, error } = await db.from("stc_media").insert({
+    title, description: clean(req.body?.description), category, media_type: "image",
+    storage_key: key, content_type: contentType,
+    is_featured: Boolean(req.body?.is_featured), is_published: true
+  }).select("*").single();
+  if (error) return sendError(res, error, 500);
+  await audit(req.user, "upload", "media", data.id, { filename });
+  res.status(201).json({
+    item: { ...data, url: db.storage.from("stc-media").getPublicUrl(key).data.publicUrl }
+  });
+});
+app.get("/api/admin/tickets/:id/messages", requireStaff, async (req, res) => {
+  if (!(await staffCan(req, "tickets", "read"))) return res.status(403).json({ error: "Your staff role cannot access support tickets." });
+  const { data, error } = await db.from("stc_messages").select("*")
+    .eq("ticket_id", Number(req.params.id)).order("created_at");
+  if (error) return sendError(res, error, 500);
+  res.json({ messages: data || [] });
+});
+app.post("/api/admin/tickets/:id/messages", requireStaff, async (req, res) => {
+  if (!(await staffCan(req, "tickets", "update"))) return res.status(403).json({ error: "Your staff role cannot reply to support tickets." });
+  const message = clean(req.body?.message);
+  if (!message || message.length > 4000) return res.status(400).json({ error: "Enter a message." });
+  const { data: ticket } = await db.from("stc_tickets").select("id,client_user_id")
+    .eq("id", Number(req.params.id)).maybeSingle();
+  if (!ticket) return res.status(404).json({ error: "Ticket not found." });
+  const { error } = await db.from("stc_messages").insert({
+    ticket_id: ticket.id, sender_user_id: req.user.id, message
+  });
+  if (error) return sendError(res, error, 500);
+  await db.from("stc_notifications").insert({
+    user_id: ticket.client_user_id, title: "Support replied",
+    body: "There is a new reply to your support ticket."
+  });
+  res.status(201).json({ message: "Reply sent." });
+});
+
+app.delete("/api/admin/posts/:id", requireStaff, async (req, res) => {
+  if (!(await staffCan(req, "posts", "delete"))) return res.status(403).json({ error: "Your staff role cannot remove announcements." });
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: "Invalid post ID." });
+  const { data, error } = await db.from("stc_posts").delete().eq("id", id).select("id").maybeSingle();
+  if (error) return sendError(res, error, 400);
+  if (!data) return res.status(404).json({ error: "Post not found." });
+  await audit(req.user, "delete", "posts", id, {});
+  res.json({ message: "Announcement removed." });
+});
+
+/* STC student accounts, training enrolments and bank-transfer verification */
+app.patch("/api/account/profile", requireUser, async (req, res) => {
+  const account_type = ["student", "client"].includes(req.body?.account_type) ? req.body.account_type : null;
+  const full_name = clean(req.body?.full_name);
+  const phone = clean(req.body?.phone);
+  const institution = clean(req.body?.institution);
+  const department = clean(req.body?.department);
+  const company = clean(req.body?.company);
+  const study_level = clean(req.body?.study_level);
+  if (!account_type || !full_name || full_name.length > 120 || phone.length > 40 ||
+      institution.length > 180 || department.length > 160 || study_level.length > 80 || company.length > 160) {
+    return res.status(400).json({ error: "Enter valid account and profile details." });
+  }
+  const payload = { user_id: req.user.id, account_type, full_name, phone, institution, department, study_level, company };
+  const { data: existing } = await db.from("stc_profiles").select("student_number")
+    .eq("user_id", req.user.id).maybeSingle();
+  if (account_type === "student" && !existing?.student_number) {
+    payload.student_number = "STC-STU-" + crypto.randomUUID().slice(0, 8).toUpperCase();
+  }
+  const { error } = await db.from("stc_profiles").upsert(payload, { onConflict: "user_id" });
+  if (error) return sendError(res, error, 400);
+  await audit(req.user, "update_account_profile", "profiles", req.user.id, { account_type });
+  res.json({ message: "Account profile saved.", account_type, student_number: payload.student_number || existing?.student_number || null });
+});
+
+app.post("/api/student/enrollments", requireUser, async (req, res) => {
+  const { data: profile } = await db.from("stc_profiles").select("account_type")
+    .eq("user_id", req.user.id).maybeSingle();
+  if (profile?.account_type !== "student") return res.status(403).json({ error: "A student account is required." });
+  const course_name = clean(req.body?.course_name);
+  const mode = ["Online", "Physical", "Hybrid"].includes(req.body?.mode) ? req.body.mode : "Online";
+  const institution = clean(req.body?.institution);
+  const department = clean(req.body?.department);
+  const study_level = clean(req.body?.study_level);
+  const placement_duration = clean(req.body?.placement_duration);
+  const start_date = clean(req.body?.start_date);
+  if (!course_name || course_name.length > 160 || institution.length > 180 ||
+      department.length > 160 || study_level.length > 80 || placement_duration.length > 80) {
+    return res.status(400).json({ error: "Check the programme and student details." });
+  }
+  const { data, error } = await db.from("stc_training_enrollments").insert({
+    user_id: req.user.id, course_name, mode, institution, department, study_level,
+    placement_duration, start_date: /^\\d{4}-\\d{2}-\\d{2}$/.test(start_date) ? start_date : null
+  }).select("*").single();
+  if (error) return sendError(res, error, 400);
+  await audit(req.user, "submit_training_enrollment", "training_enrollments", data.id, { course_name });
+  try {
+    await sendStcEmail({
+      to: adminEmail || "stanleytechconnect@gmail.com",
+      subject: "New STC training application: " + course_name,
+      text: [
+        "New STC training / SIWES application",
+        "",
+        "Applicant: " + clean(req.user.name || req.user.email),
+        "Email: " + clean(req.user.email),
+        "Programme: " + course_name,
+        "Mode: " + mode,
+        "Institution: " + (institution || "Not provided"),
+        "Department: " + (department || "Not provided"),
+        "Study level: " + (study_level || "Not provided"),
+        "Placement duration: " + (placement_duration || "Not provided"),
+        "Start date: " + (start_date || "Not provided"),
+        "Application ID: " + data.id
+      ].join("\\n"),
+      replyTo: clean(req.user.email)
+    });
+  } catch (emailError) {
+    console.error("STC training application email failed:", emailError.message);
+  }
+  res.status(201).json({ enrollment: data, message: "Your training application has been submitted for review." });
+});
+
+app.get("/api/public/payment-settings", async (_req, res) => {
+  const { data, error } = await db.from("stc_payment_settings")
+    .select("bank_name,account_name,account_number,transfer_instructions").eq("id", 1).maybeSingle();
+  if (error) return sendError(res, error, 500);
+  res.json({ settings: data || null });
+});
+
+app.post("/api/client/invoices/:id/bank-transfer", requireUser, async (req, res) => {
+  const invoiceId = Number(req.params.id);
+  const transaction_reference = clean(req.body?.transaction_reference);
+  const base64 = clean(req.body?.receipt_base64);
+  const filename = clean(req.body?.filename);
+  const contentType = clean(req.body?.content_type);
+  if (!Number.isSafeInteger(invoiceId) || invoiceId < 1 || !transaction_reference ||
+      transaction_reference.length > 120 || !base64 ||
+      !["image/jpeg","image/png","image/webp","application/pdf"].includes(contentType)) {
+    return res.status(400).json({ error: "Provide the transfer reference and a JPG, PNG, WEBP or PDF receipt." });
+  }
+  const { data: invoice } = await db.from("stc_invoices").select("*")
+    .eq("id", invoiceId).eq("client_user_id", req.user.id).maybeSingle();
+  if (!invoice) return res.status(404).json({ error: "Invoice not found." });
+  if (invoice.status === "paid") return res.status(409).json({ error: "This invoice is already paid." });
+  const bytes = Buffer.from(base64.replace(/^data:[^;]+;base64,/, ""), "base64");
+  if (!bytes.length || bytes.length > 5 * 1024 * 1024) return res.status(400).json({ error: "Receipt must be smaller than 5 MB." });
+  const amount = Number(req.body?.amount);
+  const { data: paidRows } = await db.from("stc_payments").select("amount").eq("invoice_id", invoice.id).eq("status", "success");
+  const alreadyPaid = (paidRows || []).reduce((sum, row) => sum + Number(row.amount || 0), 0);
+  const outstanding = Math.max(0, Number(invoice.amount) - alreadyPaid);
+  if (!Number.isFinite(amount) || amount <= 0 || amount > Number(invoice.amount) || amount > outstanding + 0.01) {
+    return res.status(400).json({ error: "Enter a valid payment amount not exceeding the invoice balance." });
+  }
+  const key = "receipts/" + req.user.id + "/" + crypto.randomUUID() + (contentType === "application/pdf" ? ".pdf" : contentType === "image/png" ? ".png" : contentType === "image/webp" ? ".webp" : ".jpg");
+  const { error: uploadError } = await db.storage.from("stc-payment-receipts").upload(key, bytes, { contentType, upsert: false });
+  if (uploadError) return sendError(res, uploadError, 400);
+  const reference = "STC-BT-" + crypto.randomUUID().replace(/-/g, "").slice(0, 18).toUpperCase();
+  const { data, error } = await db.from("stc_payments").insert({
+    invoice_id: invoice.id, client_user_id: req.user.id, reference, amount,
+    currency: invoice.currency || "NGN", method: "bank_transfer",
+    status: "pending_verification", receipt_key: key,
+    transaction_reference, receipt_submitted_at: new Date().toISOString(), notes: filename.slice(0,160)
+  }).select("id,reference,amount,currency,status,created_at").single();
+  if (error) {
+    await db.storage.from("stc-payment-receipts").remove([key]);
+    return sendError(res, error, 400);
+  }
+  await db.from("stc_notifications").insert({
+    user_id: req.user.id, title: "Transfer receipt received",
+    body: "Your transfer receipt " + reference + " is awaiting STC finance verification."
+  });
+  res.status(201).json({ payment: data, message: "Receipt submitted. Your payment will be confirmed after STC checks the bank account." });
+});
+
+app.get("/api/admin/payment-settings", requireStaff, async (req, res) => {
+  if (!(await staffCan(req, "payments", "read"))) return res.status(403).json({ error: "Finance access is required." });
+  const { data, error } = await db.from("stc_payment_settings").select("*").eq("id",1).maybeSingle();
+  if (error) return sendError(res, error, 500);
+  res.json({ settings: data || {} });
+});
+app.put("/api/admin/payment-settings", requireStaff, async (req, res) => {
+  if (!(await staffCan(req, "payments", "update"))) return res.status(403).json({ error: "Finance update permission is required." });
+  const bank_name = clean(req.body?.bank_name);
+  const account_name = clean(req.body?.account_name);
+  const account_number = clean(req.body?.account_number);
+  const transfer_instructions = clean(req.body?.transfer_instructions);
+  if (bank_name.length > 100 || account_name.length > 120 || (account_number && !/^\\d{10}$/.test(account_number)) || transfer_instructions.length > 800) {
+    return res.status(400).json({ error: "Check the bank details. Nigerian account numbers must contain 10 digits." });
+  }
+  const { data, error } = await db.from("stc_payment_settings").upsert({
+    id:1, bank_name:bank_name || null, account_name:account_name || null,
+    account_number:account_number || null, transfer_instructions:transfer_instructions || null,
+    updated_by:req.user.id, updated_at:new Date().toISOString()
+  }, { onConflict:"id" }).select("*").single();
+  if (error) return sendError(res, error, 400);
+  await audit(req.user, "update_bank_transfer_settings", "payment_settings", 1, { bank_name, account_name, account_number: account_number ? "updated" : "empty" });
+  res.json({ settings:data, message:"Bank transfer settings saved." });
+});
+app.get("/api/admin/payments/:id/receipt", requireStaff, async (req, res) => {
+  if (!(await staffCan(req, "payments", "read"))) return res.status(403).json({ error: "Finance access is required." });
+  const { data: payment } = await db.from("stc_payments").select("receipt_key")
+    .eq("id", Number(req.params.id)).maybeSingle();
+  if (!payment?.receipt_key) return res.status(404).json({ error: "Receipt not found." });
+  const { data, error } = await db.storage.from("stc-payment-receipts").createSignedUrl(payment.receipt_key, 300);
+  if (error) return sendError(res, error, 500);
+  res.json({ url:data.signedUrl, expires_in:300 });
+});
+app.post("/api/admin/payments/:id/verify", requireStaff, async (req, res) => {
+  if (!(await staffCan(req, "payments", "update"))) return res.status(403).json({ error: "Finance update permission is required." });
+  const id = Number(req.params.id);
+  const decision = clean(req.body?.decision);
+  const rejection_reason = clean(req.body?.rejection_reason);
+  if (!Number.isSafeInteger(id) || id < 1 || !["approve","reject"].includes(decision)) return res.status(400).json({ error: "Invalid verification action." });
+  const { data: payment } = await db.from("stc_payments").select("*").eq("id",id).maybeSingle();
+  if (!payment || payment.method !== "bank_transfer") return res.status(404).json({ error: "Bank transfer payment not found." });
+  if (payment.status !== "pending_verification") return res.status(409).json({ error: "This payment has already been reviewed." });
+  if (decision === "reject" && !rejection_reason) return res.status(400).json({ error: "Give a reason for rejecting this receipt." });
+  const nextStatus = decision === "approve" ? "success" : "rejected";
+  const { data, error } = await db.from("stc_payments").update({
+    status:nextStatus, verified_by:req.user.id,
+    verified_at:new Date().toISOString(),
+    rejection_reason:decision === "reject" ? rejection_reason.slice(0,500) : null
+  }).eq("id",id).eq("status","pending_verification").select("*").maybeSingle();
+  if (error) return sendError(res,error,400);
+  if (!data) return res.status(409).json({ error:"Payment was already reviewed." });
+  if (decision === "approve" && payment.invoice_id) {
+    const { data: successful } = await db.from("stc_payments").select("amount")
+      .eq("invoice_id",payment.invoice_id).eq("status","success");
+    const paid = (successful || []).reduce((sum,item)=>sum+Number(item.amount||0),0);
+    const { data: invoice } = await db.from("stc_invoices").select("amount,client_user_id")
+      .eq("id",payment.invoice_id).maybeSingle();
+    if (invoice) await db.from("stc_invoices").update({
+      status:paid + 0.005 >= Number(invoice.amount) ? "paid" : "partially_paid"
+    }).eq("id",payment.invoice_id);
+  }
+  await db.from("stc_notifications").insert({
+    user_id:payment.client_user_id,
+    title:decision === "approve" ? "Bank transfer verified" : "Receipt needs attention",
+    body:decision === "approve" ? "Your bank transfer " + payment.reference + " has been confirmed." : "Your receipt was not verified: " + rejection_reason
+  });
+  await audit(req.user, decision === "approve" ? "verify_bank_transfer" : "reject_bank_transfer", "payments", id, { reference:payment.reference });
+  res.json({ payment:data, message:decision === "approve" ? "Payment verified." : "Receipt rejected." });
+});
+
+app.use("/api", (_req, res) => res.status(404).json({ error: "API route not found." }));
+app.get("/{*splat}", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "index.html")));
+ensureStaffPermissionSchema().then(() => {
+  app.listen(PORT, () => console.log("Stanley Tech Connect platform listening on " + PORT));
+}).catch(error => {
+  console.error("STC staff permission schema initialization failed:", error);
+  process.exit(1);
+});
++(i+1)).join(",")+",updated_at=NOW() WHERE user_id=$"+values.length+" AND account_type='student' RETURNING *",values);
+    if(!result.rowCount)return res.status(404).json({error:"Student record not found."});
+    await audit(req.user,"update","students",userId,{fields:keys});
+    res.json({item:result.rows[0]});
+  }catch(error){return sendError(res,error,400);}
 });
 app.patch("/api/admin/:resource/:id", requireStaff, async (req, res) => {
   const resource = req.params.resource;

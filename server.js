@@ -1144,6 +1144,38 @@ app.get("/api/admin/profiles/activity", requireStaff, async (req,res) => {
   if(error)return sendError(res,error,500);
   res.json({items:data||[]});
 });
+app.get("/api/admin/clients/:id/details", requireStaff, async (req,res) => {
+  if (!(await staffCan(req,"clients","read"))) return res.status(403).json({error:"Your staff role cannot view client details."});
+  const id=clean(req.params.id);
+  if(!/^[0-9a-f-]{36}$/i.test(id))return res.status(400).json({error:"Invalid client account ID."});
+  try {
+    const [profile,projects,invoices,tickets,activity,communications,documents]=await Promise.all([
+      authDatabasePool.query('SELECT p.*,u.email,u."emailVerified" AS email_verified,u."createdAt" AS registered_at,COALESCE(ac.status,\'active\') AS account_status,ac.reason AS status_reason FROM public.stc_profiles p JOIN auth."user" u ON u.id=p.user_id LEFT JOIN public.stc_account_controls ac ON ac.user_id=p.user_id WHERE p.user_id=$1 AND p.account_type=\'client\'',[id]),
+      authDatabasePool.query("SELECT id,title,service,status,progress,start_date,due_date,created_at FROM public.stc_projects WHERE client_user_id=$1 ORDER BY created_at DESC LIMIT 100",[id]),
+      authDatabasePool.query("SELECT id,reference,description,amount,currency,status,due_date,created_at FROM public.stc_invoices WHERE client_user_id=$1 ORDER BY created_at DESC LIMIT 100",[id]),
+      authDatabasePool.query("SELECT id,subject,status,priority,created_at FROM public.stc_tickets WHERE client_user_id=$1 ORDER BY created_at DESC LIMIT 100",[id]),
+      authDatabasePool.query("SELECT action,details,created_at FROM public.stc_audit_logs WHERE entity='clients' AND entity_id=$1 ORDER BY created_at DESC LIMIT 30",[id]),
+      authDatabasePool.query("SELECT id,interaction_type,subject,body,created_at FROM public.stc_client_interactions WHERE client_user_id=$1 ORDER BY created_at DESC LIMIT 100",[id]),
+      authDatabasePool.query("SELECT id,title,document_url,document_type,notes,created_at FROM public.stc_client_documents WHERE client_user_id=$1 ORDER BY created_at DESC LIMIT 100",[id])
+    ]);
+    if(!profile.rowCount)return res.status(404).json({error:"Client not found."});
+    res.json({client:profile.rows[0],projects:projects.rows,invoices:invoices.rows,tickets:tickets.rows,activity:activity.rows,communications:communications.rows,documents:documents.rows});
+  } catch(error){return sendError(res,error,500);}
+});
+app.post("/api/admin/clients/:id/interactions", requireStaff, async (req,res) => {
+  if (!(await staffCan(req,"clients","update"))) return res.status(403).json({error:"Your staff role cannot add client communications."});
+  const id=clean(req.params.id),type=clean(req.body?.interaction_type)||"note",subject=clean(req.body?.subject),body=clean(req.body?.body);
+  if(!["note","email","call","meeting","message"].includes(type)||!subject||!body||subject.length>160||body.length>5000)return res.status(400).json({error:"Enter a valid communication type, subject and note (maximum 5,000 characters)."});
+  try{const result=await authDatabasePool.query("INSERT INTO public.stc_client_interactions(client_user_id,interaction_type,subject,body,created_by) VALUES($1,$2,$3,$4,$5) RETURNING *",[id,type,subject,body,req.user.id]);await audit(req.user,"create","clients",id,{interaction_type:type,subject});res.status(201).json({item:result.rows[0]});}
+  catch(error){return sendError(res,error,400);}
+});
+app.post("/api/admin/clients/:id/documents", requireStaff, async (req,res) => {
+  if (!(await staffCan(req,"clients","update"))) return res.status(403).json({error:"Your staff role cannot add client documents."});
+  const id=clean(req.params.id),title=clean(req.body?.title),url=clean(req.body?.document_url),type=clean(req.body?.document_type),notes=clean(req.body?.notes);
+  if(!title||title.length>160||!/^https:\/\//i.test(url)||url.length>2048||type.length>80||notes.length>1000)return res.status(400).json({error:"Enter a document title and a valid secure HTTPS file URL."});
+  try{const result=await authDatabasePool.query("INSERT INTO public.stc_client_documents(client_user_id,title,document_url,document_type,notes,uploaded_by) VALUES($1,$2,$3,$4,$5,$6) RETURNING *",[id,title,url,type||null,notes||null,req.user.id]);await audit(req.user,"document_added","clients",id,{title});res.status(201).json({item:result.rows[0]});}
+  catch(error){return sendError(res,error,400);}
+});
 app.get("/api/admin/clients/accounts", requireStaff, async (req,res) => {
   if (!(await staffCan(req,"clients","create"))) return res.status(403).json({error:"Your staff role cannot add clients."});
   const term=clean(req.query?.q);

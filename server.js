@@ -1272,7 +1272,7 @@ app.post("/api/admin/people", requireStaff, async (req,res) => {
   if(recordType==="student"&&!studentNumber)studentNumber="STC-STU-"+crypto.randomUUID().slice(0,8).toUpperCase();
   try {
     if(mode==="record_only"){
-      const result=await authDatabasePool.query("INSERT INTO public.stc_directory_records(record_type,full_name,email,phone,company,institution,department,study_level,student_number,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *",[recordType,fullName,email||null,phone||null,company||null,institution||null,department||null,studyLevel||null,studentNumber||null,req.user.id]);
+      const result=await authDatabasePool.query("INSERT INTO public.stc_directory_records(record_type,account_type,full_name,email,phone,company,institution,department,study_level,student_number,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *",[recordType,recordType==="profile"?(clean(req.body?.account_type)||null):recordType,fullName,email||null,phone||null,company||null,institution||null,department||null,studyLevel||null,studentNumber||null,req.user.id]);
       await audit(req.user,"create_record_only",resource,result.rows[0].id,{email:email||null});
       return res.status(201).json({item:{...result.rows[0],user_id:null,login_status:"No login account"}});
     }
@@ -1760,6 +1760,7 @@ app.post("/api/admin/profiles/:id/status", requireStaff, async (req,res) => {
 
 async function ensureDirectoryRecordSchema() {
   await authDatabasePool.query("CREATE TABLE IF NOT EXISTS public.stc_directory_records (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), record_type TEXT NOT NULL CHECK (record_type IN ('profile','student','client')), user_id UUID NULL REFERENCES auth.\"user\"(id) ON DELETE SET NULL, full_name TEXT NOT NULL, email TEXT, phone TEXT, company TEXT, institution TEXT, department TEXT, study_level TEXT, student_number TEXT, created_by UUID, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), CONSTRAINT stc_directory_records_student_number_unique UNIQUE (student_number))");
+  await authDatabasePool.query("ALTER TABLE public.stc_directory_records ADD COLUMN IF NOT EXISTS account_type TEXT");
   await authDatabasePool.query("CREATE UNIQUE INDEX IF NOT EXISTS stc_directory_records_type_user_unique ON public.stc_directory_records(record_type,user_id) WHERE user_id IS NOT NULL");
   await authDatabasePool.query("CREATE INDEX IF NOT EXISTS stc_directory_records_type_created_idx ON public.stc_directory_records(record_type,created_at DESC)");
 }

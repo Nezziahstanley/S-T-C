@@ -112,6 +112,10 @@ async function resolveAccountRole(user) {
 async function requireStaff(req, res, next) {
   const user = await verifiedUser(req);
   if (!user) return res.status(401).json({ error: "Please sign in to continue." });
+  try {
+    const control = await authDatabasePool.query("SELECT status FROM public.stc_account_controls WHERE user_id=$1",[user.id]);
+    if ((control.rows[0]?.status || "active") !== "active") return res.status(403).json({error:"This STC account is not active."});
+  } catch (error) { return sendError(res,error,500); }
   const email = clean(user.email).toLowerCase();
   if (adminEmail && email === adminEmail) {
     req.user = user;

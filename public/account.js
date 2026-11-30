@@ -301,9 +301,9 @@
   };
   const resourceDropdownOptions = {
     account_type:[["student","Student / Trainee"],["client","Client"]],
-    course_name:["Web Development","Graphic Design","UI/UX Design","Digital Marketing","Data Analysis","Computer Appreciation","Microsoft Office","CorelDRAW","Canva","Video Editing","Programming","Cybersecurity","Computer Networking","Other / Not listed"].map(x=>[x.toLowerCase().replaceAll(" ","_"),x]),
+    course_name:["Web Development","Graphic Design","UI/UX Design","Digital Marketing","Data Analysis","Computer Appreciation","Microsoft Office","CorelDRAW","Canva","Video Editing","Programming","Cybersecurity","Computer Networking","Other / Not listed"].map(x=>[x,x]),
     mode:[["onsite","On-site"],["online","Online"],["hybrid","Hybrid"]],
-    department:["Computer Science","Information Technology","Software Engineering","Graphics & Multimedia","Business Administration","Public Administration","Accounting","Marketing","Electrical / Electronics","Other / Not listed"].map(x=>[x.toLowerCase().replaceAll(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,""),x]),
+    department:["Computer Science","Information Technology","Software Engineering","Graphics & Multimedia","Business Administration","Public Administration","Accounting","Marketing","Electrical / Electronics","Other / Not listed"].map(x=>[x,x]),
     study_level:[["secondary","Secondary School"],["nd","ND"],["hnd","HND"],["nce","NCE"],["undergraduate","Undergraduate"],["graduate","Graduate"],["postgraduate","Postgraduate"],["other","Other / Not listed"]],
     placement_duration:[["1-2_weeks","1–2 weeks"],["1_month","1 month"],["2_months","2 months"],["3_months","3 months"],["6_months","6 months"],["12_months","12 months"],["other","Other / Not listed"]],
     priority:[["low","Low"],["normal","Normal"],["high","High"],["urgent","Urgent"]],

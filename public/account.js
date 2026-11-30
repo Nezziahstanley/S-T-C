@@ -299,9 +299,39 @@
     enrollments:["course_name","mode","institution","department","study_level","placement_duration","start_date","supervisor","status"],
     certificates:["status"], awards:["status"]
   };
-  function resourceEditorField(key,value) {
+  const resourceDropdownOptions = {
+    account_type:[["student","Student / Trainee"],["client","Client"]],
+    course_name:["Web Development","Graphic Design","UI/UX Design","Digital Marketing","Data Analysis","Computer Appreciation","Microsoft Office","CorelDRAW","Canva","Video Editing","Programming","Cybersecurity","Computer Networking","Other / Not listed"].map(x=>[x.toLowerCase().replaceAll(" ","_"),x]),
+    mode:[["onsite","On-site"],["online","Online"],["hybrid","Hybrid"]],
+    department:["Computer Science","Information Technology","Software Engineering","Graphics & Multimedia","Business Administration","Public Administration","Accounting","Marketing","Electrical / Electronics","Other / Not listed"].map(x=>[x.toLowerCase().replaceAll(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,""),x]),
+    study_level:[["secondary","Secondary School"],["nd","ND"],["hnd","HND"],["nce","NCE"],["undergraduate","Undergraduate"],["graduate","Graduate"],["postgraduate","Postgraduate"],["other","Other / Not listed"]],
+    placement_duration:[["1-2_weeks","1–2 weeks"],["1_month","1 month"],["2_months","2 months"],["3_months","3 months"],["6_months","6 months"],["12_months","12 months"],["other","Other / Not listed"]],
+    priority:[["low","Low"],["normal","Normal"],["high","High"],["urgent","Urgent"]],
+    currency:[["NGN","NGN – Nigerian Naira"],["USD","USD – US Dollar"],["GBP","GBP – Pound Sterling"],["EUR","EUR – Euro"]]
+  };
+  const resourceStatusOptions = {
+    enrollments:[["pending","Pending"],["approved","Approved"],["in_progress","In Progress"],["completed","Completed"],["rejected","Rejected"],["withdrawn","Withdrawn"]],
+    projects:[["pending","Pending"],["in_progress","In Progress"],["on_hold","On Hold"],["completed","Completed"],["cancelled","Cancelled"]],
+    quotes:[["draft","Draft"],["sent","Sent"],["accepted","Accepted"],["rejected","Rejected"],["expired","Expired"]],
+    invoices:[["draft","Draft"],["pending","Pending"],["partially_paid","Partially Paid"],["overdue","Overdue"],["cancelled","Cancelled"]],
+    tickets:[["open","Open"],["in_progress","In Progress"],["waiting","Waiting"],["resolved","Resolved"],["closed","Closed"]],
+    enquiries:[["new","New"],["contacted","Contacted"],["qualified","Qualified"],["converted","Converted"],["closed","Closed"]],
+    certificates:[["draft","Draft"],["issued","Issued"],["revoked","Revoked"]],
+    awards:[["draft","Draft"],["issued","Issued"],["revoked","Revoked"]],
+    posts:[["draft","Draft"],["published","Published"],["archived","Archived"]]
+  };
+  function resourceSelectField(key,value,required,resource) {
+    let options=resourceDropdownOptions[key]||null;
+    if(key==="status") options=resourceStatusOptions[resource]||[["pending","Pending"],["active","Active"],["inactive","Inactive"],["completed","Completed"],["cancelled","Cancelled"]];
+    if(!options)return null;
+    const current=value===undefined||value===null?"":String(value);
+    const hasCurrent=options.some(([v])=>v===current);
+    const choices=(current&&!hasCurrent?[[current,current.replaceAll("_"," ").replace(/^./,x=>x.toUpperCase())],...options]:options);
+    return '<label class="stc-field">'+esc(key.replaceAll("_"," "))+'<select name="'+esc(key)+'" '+(required?'required':'')+'><option value="">Choose '+esc(key.replaceAll("_"," "))+'</option>'+choices.map(([v,label])=>'<option value="'+esc(v)+'" '+(v===current?'selected':'')+'>'+esc(label)+'</option>').join("")+'</select></label>';
+  }
+  function resourceEditorField(key,value,resource) {
     const label=esc(key.replaceAll("_"," "));
-    if(key==="account_type") return '<label class="stc-field">Account type<select name="account_type"><option value="student" '+(value==="student"?'selected':'')+'>Student</option><option value="client" '+(value==="client"?'selected':'')+'>Client</option></select></label>';
+    const dropdown=resourceSelectField(key,value,false,resource);if(dropdown)return dropdown;
     if(key==="role") return '<label class="stc-field">'+label+'<select name="role">'+staffRoleDefinitions.map(r=>'<option value="'+esc(r.role_key)+'" '+(value===r.role_key?"selected":"")+ '>'+esc(r.label)+'</option>').join("")+'</select></label>';
     if(typeof value==="boolean") return '<label class="stc-field stc-admin-edit-check"><input type="checkbox" name="'+esc(key)+'" '+(value?'checked':'')+'> '+label+'</label>';
     const long=["description","summary","excerpt","body","details"].includes(key);
@@ -433,11 +463,10 @@
       if(!button)return;
       const record=items.find(item=>String(item.id??item.user_id)===button.dataset.editId);
       if(!record)return;
-      const editFields=fields.map(key=>resourceEditorField(key,record[key])).join("");
+      const editFields=fields.map(key=>resourceEditorField(key,record[key],resource)).join("");
       const modal=$("#stcAdminEditModal",rootEl);
       modal.innerHTML='<div class="stc-admin-edit-card"><div class="stc-admin-panel-heading"><h3>Edit '+esc(resourceNames[resource]||resource)+'</h3><button type="button" id="stcAdminEditClose" aria-label="Close">×</button></div><form id="stcAdminEditForm">'+editFields+'<div class="stc-admin-edit-actions"><button type="button" class="stc-admin-edit-cancel" id="stcAdminEditCancel">Cancel</button><button type="submit" class="stc-auth-submit">Save changes</button></div><p id="stcAdminEditStatus" class="stc-account-status" aria-live="polite"></p></form></div>';
       modal.classList.remove("hidden");
-      if(resource==="enrollments"){const select=$("#stcEnrollmentStudent",modal);request("/api/admin/enrollments/students").then(data=>{const students=data.items||[];select.innerHTML='<option value="">Choose a student</option>'+students.map(x=>'<option value="'+esc(x.user_id)+'">'+esc(x.full_name||x.email||"Student")+(x.student_number?" - "+esc(x.student_number):"")+(x.email?" / "+esc(x.email):"")+"</option>").join("");if(!students.length)select.innerHTML='<option value="">No student profiles found</option>';}).catch(error=>{select.innerHTML='<option value="">Could not load students</option>';window.alert(error.message);});}
       const close=()=>modal.classList.add("hidden");
       $("#stcAdminEditClose",modal).onclick=close;$("#stcAdminEditCancel",modal).onclick=close;
       $("#stcAdminEditForm",modal).addEventListener("submit",async e=>{
@@ -482,9 +511,9 @@
     portfolio:{fields:["title","slug","category","summary","details","url","featured"],required:["title","slug"],defaults:{featured:false}}
     ,profiles:{fields:["full_name","phone","company","account_type","institution","department","study_level","student_number"],required:["full_name","account_type"],defaults:{}},students:{fields:["full_name","phone","institution","department","study_level","student_number"],required:["full_name","institution","department","study_level"],defaults:{}},clients:{fields:["full_name","phone","company"],required:["full_name"],defaults:{}},enrollments:{fields:["user_id","course_name","mode","institution","department","study_level","placement_duration","start_date","status"],required:["user_id","course_name"],defaults:{mode:"onsite",status:"pending"}}
   };
-  function resourceCreateField(key,required,defaults) {
+  function resourceCreateField(key,required,defaults,resource) {
     const label=esc(key.replaceAll("_"," "));
-    if(key==="account_type") return '<label class="stc-field">Account type<select name="account_type" required><option value="">Choose account type</option><option value="student">Student</option><option value="client">Client</option></select></label>';
+    const dropdown=resourceSelectField(key,defaults[key],required.includes(key),resource);if(dropdown)return dropdown;
     if(key==="user_id"&&defaults.studentPicker) return '<label class="stc-field">Student<select name="user_id" id="stcEnrollmentStudent" required><option value="">Loading students…</option></select></label>';
     if(typeof defaults[key]==="boolean") return '<label class="stc-field stc-admin-edit-check"><input type="checkbox" name="'+esc(key)+'" '+(defaults[key]?'checked':'')+'> '+label+'</label>';
     const long=["description","summary","excerpt","body","details","message"].includes(key);
@@ -500,7 +529,7 @@
     const isPerson=["profiles","students","clients"].includes(resource);
     button.addEventListener("click",async()=>{
       const createDefaults=resource==="enrollments"?{...(config.defaults||{}),studentPicker:true}:(config.defaults||{});
-      const fields=config.fields.map(key=>resourceCreateField(key,config.required,createDefaults)).join("");
+      const fields=config.fields.map(key=>resourceCreateField(key,config.required,createDefaults,resource)).join("");
       const modePicker=isPerson?'<label class="stc-field">How would you like to add this person?<select id="stcPersonMode" name="mode"><option value="create_account">Create a new login account and record</option><option value="record_only">Create a record only (no login)</option><option value="link_existing">Link an existing STC login account</option></select><small class="stc-staff-account-help">You can link a login later if the person is added without one.</small></label>':' ';
       const accountPicker=isPerson?'<div id="stcPersonAccountWrap" hidden style="display:none"><label class="stc-field">Existing STC login account<select id="stcProfileUserId" name="user_id"><option value="">Choose an existing STC account</option></select></label></div>':'';
       const credentials=isPerson?'<div id="stcPersonCredentials"><label class="stc-field">Email address<input name="email" type="email" autocomplete="off"></label><label class="stc-field" id="stcPersonPasswordWrap">Temporary password<input name="password" type="password" minlength="10" maxlength="128" autocomplete="new-password"><small class="stc-staff-account-help">At least 10 characters. Share it securely with the account owner.</small></label></div>':'';

@@ -976,16 +976,21 @@ app.get("/api/admin/students/activity", requireStaff, async (req,res)=>{
 });
 app.get("/api/admin/clients", requireStaff, async (req,res) => {
   if (!(await staffCan(req,"clients","read"))) return res.status(403).json({error:"Your staff role cannot access client records."});
-  const {data:profiles,error}=await db.from("stc_profiles").select("user_id,full_name,account_type,company,phone").eq("account_type","client").order("full_name").limit(300);
-  if(error)return sendError(res,error,500);
-  const ids=(profiles||[]).map(p=>p.user_id);
-  const [projects,invoices]=await Promise.all([
-    ids.length?db.from("stc_projects").select("id,client_user_id").in("client_user_id",ids):Promise.resolve({data:[],error:null}),
-    ids.length?db.from("stc_invoices").select("id,client_user_id,status,amount,currency").in("client_user_id",ids):Promise.resolve({data:[],error:null})
-  ]);
-  if(projects.error)return sendError(res,projects.error,500);
-  if(invoices.error)return sendError(res,invoices.error,500);
-  res.json({items:(profiles||[]).map(p=>({...p,project_count:(projects.data||[]).filter(x=>x.client_user_id===p.user_id).length,invoice_count:(invoices.data||[]).filter(x=>x.client_user_id===p.user_id).length}))});
+  try {
+    const result=await authDatabasePool.query(`
+      SELECT p.user_id,p.full_name,p.company,p.phone,u.email,u."createdAt" AS created_at
+      FROM public.stc_profiles p JOIN auth."user" u ON u.id=p.user_id
+      WHERE p.account_type='client' ORDER BY p.full_name NULLS LAST LIMIT 500
+    `);
+    const ids=result.rows.map(p=>p.user_id);
+    const [projects,invoices]=await Promise.all([
+      ids.length?db.from("stc_projects").select("id,client_user_id").in("client_user_id",ids):Promise.resolve({data:[],error:null}),
+      ids.length?db.from("stc_invoices").select("id,client_user_id,status").in("client_user_id",ids):Promise.resolve({data:[],error:null})
+    ]);
+    if(projects.error)return sendError(res,projects.error,500);
+    if(invoices.error)return sendError(res,invoices.error,500);
+    res.json({items:result.rows.map(p=>({...p,project_count:(projects.data||[]).filter(x=>x.client_user_id===p.user_id).length,invoice_count:(invoices.data||[]).filter(x=>x.client_user_id===p.user_id).length,open_invoice_count:(invoices.data||[]).filter(x=>x.client_user_id===p.user_id&&!["paid","cancelled"].includes(String(x.status||"").toLowerCase())).length}))});
+  } catch(error){return sendError(res,error,500);}
 });
 app.get("/api/admin/staff", requireStaff, async (req,res) => {
   if (req.staffRole !== "super_admin") return res.status(403).json({error:"Only the CEO administrator can view the staff directory."});
@@ -1138,6 +1143,54 @@ app.get("/api/admin/profiles/activity", requireStaff, async (req,res) => {
   const {data,error}=await db.from("stc_audit_logs").select("actor,action,entity_id,created_at,details").eq("entity","profiles").order("created_at",{ascending:false}).limit(30);
   if(error)return sendError(res,error,500);
   res.json({items:data||[]});
+});
+app.get("/api/admin/clients/accounts", requireStaff, async (req,res) => {
+  if (!(await staffCan(req,"clients","create"))) return res.status(403).json({error:"Your staff role cannot add clients."});
+  const term=clean(req.query?.q);
+  if(term.length<2)return res.json({accounts:[]});
+  try {
+    const result=await authDatabasePool.query('SELECT u.id AS user_id,u.email,u.name,p.full_name,p.account_type FROM auth."user" u LEFT JOIN public.stc_profiles p ON p.user_id=u.id WHERE (u.email ILIKE $1 OR u.name ILIKE $1 OR p.full_name ILIKE $1) AND (p.user_id IS NULL OR p.account_type IS NULL) ORDER BY u."createdAt" DESC LIMIT 12',["%"+term+"%"]);
+    res.json({accounts:result.rows.map(row=>({user_id:row.user_id,name:row.full_name||row.name||"Name not provided",email:row.email,account_type:row.account_type||"Profile incomplete"}))});
+  } catch(error){return sendError(res,error,500);}
+});
+app.post("/api/admin/clients", requireStaff, async (req,res) => {
+  if (!(await staffCan(req,"clients","create"))) return res.status(403).json({error:"Your staff role cannot add clients."});
+  const userId=clean(req.body?.user_id),fullName=clean(req.body?.full_name),company=clean(req.body?.company),phone=clean(req.body?.phone);
+  if(!/^[0-9a-f-]{36}$/i.test(userId)||!fullName)return res.status(400).json({error:"Select an account and enter the client's contact name."});
+  if(fullName.length>120||company.length>160||phone.length>40)return res.status(400).json({error:"One or more client fields exceed the allowed length."});
+  try {
+    const account=await authDatabasePool.query('SELECT id FROM auth."user" WHERE id=$1',[userId]);
+    if(!account.rowCount)return res.status(404).json({error:"STC login account not found."});
+    const result=await authDatabasePool.query("INSERT INTO public.stc_profiles (user_id,full_name,phone,company,account_type) VALUES ($1,$2,$3,$4,'client') ON CONFLICT (user_id) DO NOTHING RETURNING user_id,full_name,phone,company,account_type",[userId,fullName,phone||null,company||null]);
+    if(!result.rowCount)return res.status(409).json({error:"This account already has a profile. Review it in User Profiles first."});
+    await audit(req.user,"create","clients",userId,{company});
+    return res.status(201).json({item:result.rows[0]});
+  } catch(error){return sendError(res,error,400);}
+});
+app.patch("/api/admin/clients/:id", requireStaff, async (req,res) => {
+  if (!(await staffCan(req,"clients","update"))) return res.status(403).json({error:"Your staff role cannot edit client records."});
+  const id=clean(req.params.id),fullName=clean(req.body?.full_name),phone=clean(req.body?.phone),company=clean(req.body?.company);
+  if(!/^[0-9a-f-]{36}$/i.test(id)||!fullName)return res.status(400).json({error:"Enter a valid client account and contact name."});
+  if(fullName.length>120||company.length>160||phone.length>40)return res.status(400).json({error:"One or more client fields exceed the allowed length."});
+  try {
+    const result=await authDatabasePool.query("UPDATE public.stc_profiles SET full_name=$1,phone=$2,company=$3,updated_at=NOW() WHERE user_id=$4 AND account_type='client' RETURNING user_id,full_name,phone,company,account_type",[fullName,phone||null,company||null,id]);
+    if(!result.rowCount)return res.status(404).json({error:"Client record not found."});
+    await audit(req.user,"update","clients",id,{});
+    return res.json({item:result.rows[0]});
+  } catch(error){return sendError(res,error,400);}
+});
+app.delete("/api/admin/clients/:id", requireStaff, async (req,res) => {
+  if (!(await staffCan(req,"clients","delete"))) return res.status(403).json({error:"Your staff role cannot delete client records."});
+  const id=clean(req.params.id);
+  if(!/^[0-9a-f-]{36}$/i.test(id))return res.status(400).json({error:"Invalid client account ID."});
+  try {
+    const refs=await authDatabasePool.query("SELECT (SELECT COUNT(*) FROM public.stc_projects WHERE client_user_id=$1) AS projects,(SELECT COUNT(*) FROM public.stc_invoices WHERE client_user_id=$1) AS invoices",[id]);
+    if(Number(refs.rows[0]?.projects||0)+Number(refs.rows[0]?.invoices||0)>0)return res.status(409).json({error:"This client has linked projects or invoices and cannot be deleted."});
+    const result=await authDatabasePool.query("DELETE FROM public.stc_profiles WHERE user_id=$1 AND account_type='client' RETURNING user_id",[id]);
+    if(!result.rowCount)return res.status(404).json({error:"Client record not found."});
+    await audit(req.user,"delete","clients",id,{login_account_retained:true});
+    return res.json({message:"Client profile deleted; login account retained."});
+  } catch(error){return sendError(res,error,400);}
 });
 app.get("/api/admin/:resource", requireStaff, async (req, res) => {
   const table = adminTables[req.params.resource];

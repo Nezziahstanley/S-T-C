@@ -1210,6 +1210,8 @@ app.patch("/api/admin/clients/:id", requireStaff, async (req,res) => {
   if(!/^[0-9a-f-]{36}$/i.test(id)||!fullName)return res.status(400).json({error:"Enter a valid client account and contact name."});
   if(fullName.length>120||company.length>160||phone.length>40)return res.status(400).json({error:"One or more client fields exceed the allowed length."});
   try {
+    const standalone=await authDatabasePool.query("UPDATE public.stc_directory_records SET full_name=$1,phone=$2,company=$3,updated_at=NOW() WHERE id=$4 AND record_type='client' AND user_id IS NULL RETURNING *",[fullName,phone||null,company||null,id]);
+    if(standalone.rowCount){await audit(req.user,"update","clients",id,{record_only:true});return res.json({item:standalone.rows[0]});}
     const result=await authDatabasePool.query("UPDATE public.stc_profiles SET full_name=$1,phone=$2,company=$3,updated_at=NOW() WHERE user_id=$4 AND account_type='client' RETURNING user_id,full_name,phone,company,account_type",[fullName,phone||null,company||null,id]);
     if(!result.rowCount)return res.status(404).json({error:"Client record not found."});
     await audit(req.user,"update","clients",id,{});
@@ -1221,6 +1223,8 @@ app.delete("/api/admin/clients/:id", requireStaff, async (req,res) => {
   const id=clean(req.params.id);
   if(!/^[0-9a-f-]{36}$/i.test(id))return res.status(400).json({error:"Invalid client account ID."});
   try {
+    const standalone=await authDatabasePool.query("DELETE FROM public.stc_directory_records WHERE id=$1 AND record_type='client' AND user_id IS NULL RETURNING id",[id]);
+    if(standalone.rowCount){await audit(req.user,"delete","clients",id,{record_only:true});return res.json({message:"Standalone client record deleted."});}
     const refs=await authDatabasePool.query("SELECT (SELECT COUNT(*) FROM public.stc_projects WHERE client_user_id=$1) AS projects,(SELECT COUNT(*) FROM public.stc_invoices WHERE client_user_id=$1) AS invoices",[id]);
     if(Number(refs.rows[0]?.projects||0)+Number(refs.rows[0]?.invoices||0)>0)return res.status(409).json({error:"This client has linked projects or invoices and cannot be deleted."});
     const result=await authDatabasePool.query("DELETE FROM public.stc_profiles WHERE user_id=$1 AND account_type='client' RETURNING user_id",[id]);
@@ -1302,6 +1306,34 @@ app.post("/api/admin/people", requireStaff, async (req,res) => {
     return res.status(201).json({item:{...inserted.rows[0],email:account.rows[0].email,login_status:"Login account linked"}});
   } catch(error) { return sendError(res,error,400); }
 });
+
+app.post("/api/admin/people/:id/link", requireStaff, async (req,res)=>{
+  const resource=clean(req.body?.resource),recordId=clean(req.params.id),userId=clean(req.body?.user_id);
+  if(!["profiles","students","clients"].includes(resource))return res.status(400).json({error:"Choose a valid people module."});
+  if(!(await staffCan(req,resource,"update")))return res.status(403).json({error:"Your staff role cannot link accounts in this module."});
+  const recordType=resource==="profiles"?"profile":resource==="students"?"student":"client";
+  if(!/^[0-9a-f-]{36}$/i.test(recordId)||!/^[0-9a-f-]{36}$/i.test(userId))return res.status(400).json({error:"Select a valid record and STC login account."});
+  const client=await authDatabasePool.connect();
+  try{
+    await client.query("BEGIN");
+    const record=await client.query("SELECT * FROM public.stc_directory_records WHERE id=$1 AND record_type=$2 AND user_id IS NULL FOR UPDATE",[recordId,recordType]);
+    if(!record.rowCount){await client.query("ROLLBACK");return res.status(404).json({error:"Standalone record not found."});}
+    const account=await client.query('SELECT id,email FROM auth."user" WHERE id=$1',[userId]);
+    if(!account.rowCount){await client.query("ROLLBACK");return res.status(404).json({error:"STC login account not found."});}
+    const existing=await client.query("SELECT user_id FROM public.stc_profiles WHERE user_id=$1",[userId]);
+    if(existing.rowCount){await client.query("ROLLBACK");return res.status(409).json({error:"This login already has a profile record."});}
+    const row=record.rows[0],fields={full_name:row.full_name,phone:row.phone,account_type:row.account_type||recordType};
+    if(recordType==="client")fields.company=row.company;
+    if(recordType==="student")Object.assign(fields,{institution:row.institution,department:row.department,study_level:row.study_level,student_number:row.student_number});
+    const keys=["user_id",...Object.keys(fields)],values=[userId,...Object.values(fields)],slots=values.map((_,i)=>"$"+(i+1));
+    const inserted=await client.query("INSERT INTO public.stc_profiles("+keys.map(k=>'"'+k+'"').join(",")+") VALUES("+slots.join(",")+") RETURNING *",values);
+    await client.query("DELETE FROM public.stc_directory_records WHERE id=$1",[recordId]);
+    await client.query("COMMIT");
+    await audit(req.user,"link_existing_account",resource,userId,{directory_record_id:recordId,email:account.rows[0].email});
+    return res.json({item:inserted.rows[0],message:"Existing login linked to the record."});
+  }catch(error){await client.query("ROLLBACK").catch(()=>{});return sendError(res,error,400);}finally{client.release();}
+});
+
 app.post("/api/admin/:resource", requireStaff, async (req, res) => {
   const resource = req.params.resource;
   const table = adminTables[resource];
@@ -1466,6 +1498,8 @@ app.delete("/api/admin/:resource/:id", requireStaff, async (req,res,next) => {
   if(resource==="profiles"){
     if(!(await staffCan(req,"profiles","delete")))return res.status(403).json({error:"Your staff role cannot delete user profiles."});
     const userId=clean(req.params.id);
+    const standalone=await authDatabasePool.query("DELETE FROM public.stc_directory_records WHERE id=$1 AND record_type='profile' AND user_id IS NULL RETURNING id",[userId]);
+    if(standalone.rowCount){await audit(req.user,"delete","profiles",userId,{record_only:true});return res.json({message:"Standalone profile record deleted."});}
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId))return res.status(400).json({error:"Invalid profile account ID."});
     try{
       const result=await authDatabasePool.query("DELETE FROM public.stc_profiles WHERE user_id=$1::text RETURNING user_id",[userId]);

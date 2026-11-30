@@ -570,13 +570,13 @@
           }).catch(error=>{const target=$("#stcProfileActivity");if(target)target.innerHTML='<p class="stc-account-status is-error">'+esc(error.message)+'</p>';});
         }
 
-        if(["profiles","students"].includes(requestedResource)){
+        if(["profiles","students","clients"].includes(requestedResource)){
           $("#stcProfileExport")?.addEventListener("click",()=>{
-            const cols=requestedResource==="students"?["full_name","email","student_number","phone","institution","department","study_level","training_count","completed_projects_count","created_at"]:["full_name","email","account_type","phone","company","institution","department","study_level","student_number","email_verified","profile_complete","created_at"];
+            const cols=requestedResource==="clients"?["full_name","email","company","phone","project_count","invoice_count","open_invoice_count","created_at"]:requestedResource==="students"?["full_name","email","student_number","phone","institution","department","study_level","training_count","completed_projects_count","created_at"]:["full_name","email","account_type","phone","company","institution","department","study_level","student_number","email_verified","profile_complete","created_at"];
             const quote=value=>'"'+String(value??"").replaceAll('"','""')+'"';
             const csv=[cols.join(","),...items.map(item=>cols.map(key=>quote(item[key])).join(","))].join("\r\n");
             const blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
-            link.href=url;link.download=requestedResource==="students"?"stc-student-directory.csv":"stc-user-profiles.csv";link.click();URL.revokeObjectURL(url);
+            link.href=url;link.download=requestedResource==="clients"?"stc-client-directory.csv":requestedResource==="students"?"stc-student-directory.csv":"stc-user-profiles.csv";link.click();URL.revokeObjectURL(url);
           });
         }
 

@@ -1150,6 +1150,8 @@ app.get("/api/admin/profiles/activity", requireStaff, async (req,res) => {
 app.get("/api/admin/clients/:id/details", requireStaff, async (req,res) => {
   if (!(await staffCan(req,"clients","read"))) return res.status(403).json({error:"Your staff role cannot view client details."});
   const id=clean(req.params.id);
+  const directoryDelete=await authDatabasePool.query("DELETE FROM public.stc_directory_records WHERE id=$1 AND record_type='client' AND user_id IS NULL RETURNING id",[id]);
+  if(directoryDelete.rowCount){await audit(req.user,"delete","clients",id,{record_only:true});return res.json({message:"Standalone client record deleted."});}
   if(!/^[0-9a-f-]{36}$/i.test(id))return res.status(400).json({error:"Invalid client account ID."});
   try {
     const [profile,projects,invoices,tickets,activity,communications,documents]=await Promise.all([
@@ -1407,6 +1409,8 @@ app.patch("/api/admin/:resource/:id", requireStaff, async (req, res) => {
   if (resource === "profiles") {
     if (!(await staffCan(req,"profiles","update"))) return res.status(403).json({error:"Your staff role cannot edit user profiles."});
     const userId=clean(req.params.id);
+    const directoryDelete=await authDatabasePool.query("DELETE FROM public.stc_directory_records WHERE id=$1 AND record_type='profile' AND user_id IS NULL RETURNING id",[userId]);
+    if(directoryDelete.rowCount){await audit(req.user,"delete","profiles",userId,{record_only:true});return res.json({message:"Standalone profile record deleted."});}
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId))return res.status(400).json({error:"Invalid profile account ID."});
     const allowed=["full_name","phone","company","account_type","institution","department","study_level","student_number"];
     const payload=Object.fromEntries(allowed.filter(key=>req.body?.[key]!==undefined).map(key=>[key,req.body[key]===null?null:String(req.body[key]).trim()]));
@@ -1475,6 +1479,8 @@ app.delete("/api/admin/:resource/:id", requireStaff, async (req,res,next) => {
   if(resource==="students"){
     if(!(await staffCan(req,"students","delete")))return res.status(403).json({error:"Your staff role cannot delete student records."});
     const userId=clean(req.params.id);
+    const directoryDelete=await authDatabasePool.query("DELETE FROM public.stc_directory_records WHERE id=$1 AND record_type='student' AND user_id IS NULL RETURNING id",[userId]);
+    if(directoryDelete.rowCount){await audit(req.user,"delete","students",userId,{record_only:true});return res.json({message:"Standalone student record deleted."});}
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId))return res.status(400).json({error:"Invalid student account ID."});
     try{
       const result=await authDatabasePool.query("DELETE FROM public.stc_profiles WHERE user_id=$1::text AND account_type='student' RETURNING user_id,student_number",[userId]);

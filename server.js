@@ -1314,17 +1314,6 @@ app.post("/api/admin/:resource", requireStaff, async (req, res) => {
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(user_id)) return res.status(400).json({error:"Select a valid existing STC account."});
     const account=await authDatabasePool.query('SELECT id FROM auth."user" WHERE id=$1 LIMIT 1',[user_id]);
     if(!account.rowCount)return res.status(404).json({error:"The selected STC account does not exist."});
-    const directoryCheck=await authDatabasePool.query("SELECT id FROM public.stc_directory_records WHERE id=$1 AND record_type='profile' AND user_id IS NULL",[userId]);
-    if(directoryCheck.rowCount){
-      const allowedDirectory=["full_name","email","phone","company","account_type","institution","department","study_level","student_number"];
-      const payloadDirectory=Object.fromEntries(allowedDirectory.filter(key=>req.body?.[key]!==undefined).map(key=>[key,req.body[key]===null?null:String(req.body[key]).trim()]));
-      if(!Object.keys(payloadDirectory).length)return res.status(400).json({error:"No profile fields were supplied."});
-      if(payloadDirectory.full_name!==undefined&&!payloadDirectory.full_name)return res.status(400).json({error:"Full name cannot be empty."});
-      const keys=Object.keys(payloadDirectory),values=[...Object.values(payloadDirectory),userId],sets=keys.map((key,i)=>key+"=$"+(i+1));
-      const updated=await authDatabasePool.query("UPDATE public.stc_directory_records SET "+sets.join(",")+",updated_at=NOW() WHERE id=$"+values.length+" RETURNING *",values);
-      await audit(req.user,"update","profiles",userId,{record_only:true,fields:keys});
-      return res.json({item:updated.rows[0]});
-    }
     const allowed=["full_name","phone","company","account_type","institution","department","study_level","student_number"];
     const payload=Object.fromEntries(allowed.filter(key=>req.body?.[key]!==undefined).map(key=>[key,req.body[key]===null?null:String(req.body[key]).trim()]));
     if(payload.account_type!==undefined&&!["student","client"].includes(payload.account_type))return res.status(400).json({error:"Choose Student or Client as the account type."});
@@ -1409,8 +1398,17 @@ app.patch("/api/admin/:resource/:id", requireStaff, async (req, res) => {
   if (resource === "profiles") {
     if (!(await staffCan(req,"profiles","update"))) return res.status(403).json({error:"Your staff role cannot edit user profiles."});
     const userId=clean(req.params.id);
-    const directoryDelete=await authDatabasePool.query("DELETE FROM public.stc_directory_records WHERE id=$1 AND record_type='profile' AND user_id IS NULL RETURNING id",[userId]);
-    if(directoryDelete.rowCount){await audit(req.user,"delete","profiles",userId,{record_only:true});return res.json({message:"Standalone profile record deleted."});}
+    const directoryCheck=await authDatabasePool.query("SELECT id FROM public.stc_directory_records WHERE id=$1 AND record_type='profile' AND user_id IS NULL",[userId]);
+    if(directoryCheck.rowCount){
+      const allowedDirectory=["full_name","email","phone","company","account_type","institution","department","study_level","student_number"];
+      const payloadDirectory=Object.fromEntries(allowedDirectory.filter(key=>req.body?.[key]!==undefined).map(key=>[key,req.body[key]===null?null:String(req.body[key]).trim()]));
+      if(!Object.keys(payloadDirectory).length)return res.status(400).json({error:"No profile fields were supplied."});
+      if(payloadDirectory.full_name!==undefined&&!payloadDirectory.full_name)return res.status(400).json({error:"Full name cannot be empty."});
+      const keys=Object.keys(payloadDirectory),values=[...Object.values(payloadDirectory),userId],sets=keys.map((key,i)=>key+"=$"+(i+1));
+      const result=await authDatabasePool.query("UPDATE public.stc_directory_records SET "+sets.join(",")+",updated_at=NOW() WHERE id=$"+values.length+" RETURNING *",values);
+      await audit(req.user,"update","profiles",userId,{record_only:true,fields:keys});
+      return res.json({item:result.rows[0]});
+    }
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId))return res.status(400).json({error:"Invalid profile account ID."});
     const allowed=["full_name","phone","company","account_type","institution","department","study_level","student_number"];
     const payload=Object.fromEntries(allowed.filter(key=>req.body?.[key]!==undefined).map(key=>[key,req.body[key]===null?null:String(req.body[key]).trim()]));

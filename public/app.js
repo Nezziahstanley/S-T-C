@@ -523,3 +523,28 @@ function renderPageRoute(){
 window.addEventListener("hashchange",renderPageRoute);
 window.addEventListener("DOMContentLoaded",renderPageRoute);
 
+
+
+async function renderCertificateVerification(){
+ const number=new URLSearchParams(window.location.search).get("verify");
+ if(!number)return;
+ const shell=document.createElement("section");shell.id="stcCertificateVerification";
+ shell.style.cssText="position:fixed;inset:0;z-index:99999;overflow:auto;background:#f1f5f9;padding:32px 16px;font-family:Inter,Arial,sans-serif;color:#172033";
+ shell.innerHTML='<div style="max-width:720px;margin:5vh auto;background:#fff;border:1px solid #dbe3ed;border-radius:20px;padding:30px;box-shadow:0 20px 60px #0f172a18"><div style="display:flex;align-items:center;gap:14px;margin-bottom:22px"><img src="/assets/logo.png" alt="STC logo" style="width:58px;height:58px;object-fit:contain"><div><strong style="display:block;letter-spacing:1px;color:#12345b">STANLEY TECH CONNECT</strong><span style="color:#64748b;font-size:13px">Official certificate verification</span></div></div><div id="stcVerifyResult" style="padding:16px;border-radius:12px;background:#f1f5f9">Checking certificate authenticity…</div><div id="stcVerifyDetails" style="margin-top:20px"></div><p style="font-size:12px;color:#64748b;margin-top:24px">This verification record is provided by Stanley Tech Connect. If you believe a certificate is being misrepresented, contact STC through its official website.</p><a href="/" style="display:inline-block;margin-top:8px;color:#1554a0;font-weight:700">Visit Stanley Tech Connect</a></div>';
+ document.body.appendChild(shell);
+ const result=shell.querySelector("#stcVerifyResult"),details=shell.querySelector("#stcVerifyDetails");
+ try{
+  const response=await fetch("/api/public/certificates/"+encodeURIComponent(number));
+  const data=await response.json();
+  if(!response.ok||!data.verified||!data.certificate)throw new Error(data.error||"This certificate could not be authenticated.");
+  const c=data.certificate,external=c.certificate_type==="external",client=c.certificate_type==="service";
+  result.style.cssText="padding:16px;border-radius:12px;background:#ecfdf5;color:#065f46";
+  result.innerHTML='<strong style="font-size:20px">✓ VALID STANLEY TECH CONNECT CERTIFICATE</strong><p style="margin:7px 0 0">'+(external?"This confirms Stanley Tech Connect designed and issued this certificate to the named recipient.":client?"This confirms Stanley Tech Connect issued this certificate for the stated client project or service.":"This confirms the named recipient successfully completed the stated STC training programme.")+'</p>';
+  const rows=[["Recipient",c.recipient_name],["Certificate title",c.certificate_title],["Course / programme",c.programme],["Certificate number",c.certificate_number],["Programme period",c.period_start_date||c.period_end_date?((c.period_start_date?new Date(c.period_start_date+"T00:00:00").toLocaleDateString("en",{month:"long",year:"numeric"}):"")+(c.period_end_date?" – "+new Date(c.period_end_date+"T00:00:00").toLocaleDateString("en",{month:"long",year:"numeric"}):"")):"Not recorded"],["Date issued",c.issued_at?new Date(c.issued_at).toLocaleDateString("en",{day:"numeric",month:"long",year:"numeric"}):"Not recorded"],["Issued by",c.signer_name],["Official title",c.signer_title]];
+  details.innerHTML='<dl style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:0">'+rows.map(([k,v])=>'<div style="padding:13px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px"><dt style="font-size:12px;color:#64748b;margin-bottom:5px">'+esc(k)+'</dt><dd style="margin:0;font-weight:700;overflow-wrap:anywhere">'+esc(v||"—")+'</dd></div>').join("")+'</dl>';
+ }catch(error){
+  result.style.cssText="padding:16px;border-radius:12px;background:#fff1f2;color:#9f1239";
+  result.innerHTML='<strong style="font-size:20px">✕ CERTIFICATE NOT VERIFIED</strong><p style="margin:7px 0 0">'+esc(error.message)+'</p><p style="margin:7px 0 0">Check the certificate number or contact Stanley Tech Connect.</p>';
+ }
+}
+window.addEventListener("DOMContentLoaded",renderCertificateVerification);

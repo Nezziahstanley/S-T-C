@@ -572,3 +572,35 @@
 .stc-certificate-preview.photo-rose{--cert-primary:#823a57;--cert-accent:#efb6c7}
 .stc-certificate-preview.motion-purple{--cert-primary:#51317d;--cert-accent:#c5a7f0}
 .stc-certificate-preview.hardware-graphite{--cert-primary:#353b44;--cert-accent:#b9c1cb}
+
+
+/* STC Certificate Studio — original editorial-style landscape certificate preview */
+.stc-certificate-preview{min-height:0!important;padding:10px!important;border:0!important;border-radius:12px!important;background:#edf1f6!important;box-shadow:inset 0 0 0 1px #d9e0e9!important;overflow:hidden}
+.stc-certificate-preview-inner{position:relative;min-height:330px!important;height:auto!important;padding:16px 20px 12px!important;border:1px solid var(--cert-accent)!important;background:#fff!important;display:flex!important;flex-direction:column!important;justify-content:space-between!important;align-items:stretch!important;text-align:center;overflow:hidden}
+.stc-certificate-preview-inner:before{content:"";position:absolute;inset:5px;border:1px solid color-mix(in srgb,var(--cert-accent) 65%,transparent);pointer-events:none}
+.stc-preview-top{display:flex;justify-content:space-between;align-items:center;position:relative;z-index:1;text-align:left}
+.stc-preview-brand{display:grid;grid-template-columns:34px 1fr;column-gap:8px;align-items:center}
+.stc-preview-brand img{width:34px;height:34px;object-fit:contain;grid-row:span 2}
+.stc-preview-brand span{font-size:9px;font-weight:900;letter-spacing:2px;color:var(--cert-primary)}
+.stc-preview-brand small{font-size:6px;letter-spacing:1.5px;color:#8994a4}
+.stc-preview-seal{width:42px;height:42px;border:1px solid var(--cert-accent);outline:1px solid var(--cert-accent);outline-offset:3px;border-radius:50%;display:grid;place-content:center;text-align:center;color:var(--cert-primary);font:700 10px Georgia,serif}
+.stc-preview-seal small{font:6px Arial,sans-serif;letter-spacing:1px}
+.stc-preview-content{position:relative;z-index:1;padding:8px 0}
+.stc-certificate-preview .stc-certificate-kicker{font-size:7px;letter-spacing:3px;margin:0;color:var(--cert-accent);font-weight:800}
+.stc-certificate-preview h2{font:700 clamp(18px,3vw,27px) Georgia,serif!important;letter-spacing:-.4px;margin:5px 0 7px!important;color:var(--cert-primary)!important}
+.stc-certificate-preview .stc-preview-intro{font:10px Georgia,serif;color:#778397;margin:4px 0}
+.stc-certificate-preview h3{font:italic 700 clamp(19px,3vw,27px) Georgia,serif!important;margin:5px 0!important;color:#142b4c!important}
+.stc-preview-ornament{height:1px;width:90px;margin:8px auto;background:var(--cert-accent);position:relative}
+.stc-preview-ornament:after{content:"✦";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;color:var(--cert-accent);padding:0 5px;font-size:11px}
+.stc-certificate-preview h4{font-size:13px!important;margin:4px 0!important;color:var(--cert-primary)!important}
+.stc-certificate-preview .stc-preview-description{max-width:470px;margin:6px auto!important;font-size:8px!important;line-height:1.35;color:#748094}
+.stc-preview-bottom{display:flex;justify-content:space-between;align-items:end;gap:12px;border-top:1px solid #e7ebf0;padding-top:8px;position:relative;z-index:1;text-align:left}
+.stc-preview-sign{display:flex;flex-direction:column;gap:2px;max-width:58%}
+.stc-preview-sign strong{font-size:8px;color:var(--cert-primary)}
+.stc-preview-sign span{font-size:7px;color:#748094}
+.stc-preview-sign small{font-size:6px;letter-spacing:1.2px;color:#9aa4b2}
+.stc-preview-meta{display:grid;grid-template-columns:42px minmax(0,1fr);gap:2px 7px;align-items:center;text-align:right}
+.stc-preview-meta img{grid-row:span 2;width:42px;height:42px;object-fit:contain;background:#fff;padding:2px;border:1px solid #e4e8ef}
+.stc-preview-meta strong{font-size:7px;letter-spacing:.2px;color:var(--cert-primary);overflow-wrap:anywhere}
+.stc-preview-meta small{font-size:5px;letter-spacing:.7px;color:#8994a4}
+@media(max-width:640px){.stc-certificate-preview-inner{min-height:300px!important;padding:13px!important}.stc-preview-meta{grid-template-columns:34px minmax(0,1fr)}.stc-preview-meta img{width:34px;height:34px}}

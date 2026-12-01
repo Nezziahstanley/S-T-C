@@ -920,7 +920,11 @@ app.get("/api/admin/certificates", requireStaff, async (req,res) => {
   ]);
   const error=[records,total,issued,draft,revoked].find(x=>x.error)?.error;
   if(error)return sendError(res,error,500);
-  res.json({items:records.data||[],total:total.count||0,counts:{total:total.count||0,issued:issued.count||0,draft:draft.count||0,revoked:revoked.count||0},limit:500});
+  const signedRecords=await Promise.all((records.data||[]).map(async item=>({
+    ...item,signature_key:undefined,certificate_file_key:undefined,
+    certificate_file_url:item.certificate_file_key?(await db.storage.from("stc-private-files").createSignedUrl(item.certificate_file_key,600)).data?.signedUrl||null:null
+  })));
+  res.json({items:signedRecords,total:total.count||0,counts:{total:total.count||0,issued:issued.count||0,draft:draft.count||0,revoked:revoked.count||0},limit:500});
 });
 
 const adminTables = {

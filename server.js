@@ -907,7 +907,7 @@ app.post("/api/admin/awards", requireStaff, async (req,res) => {
 app.get("/api/public/awards/:number", async (req,res)=>{ const number=clean(req.params.number); const {data,error}=await db.from("stc_awards").select("award_number,award_title,award_type,recipient_name,issued_at,status,signer_name,signer_title").eq("award_number",number).maybeSingle(); if(error)return sendError(res,error,500); if(!data||data.status!=="issued")return res.status(404).json({error:"No active STC award matches that number."}); res.json({award:data,verified:true}); });
 app.get("/api/public/certificates/:number", async (req,res)=>{
   const number=clean(req.params.number);
-  const {data,error}=await db.from("stc_certificates").select("certificate_number,recipient_name,programme,certificate_title,certificate_type,issued_at,status,signer_name,signer_title").eq("certificate_number",number).maybeSingle();
+  const {data,error}=await db.from("stc_certificates").select("certificate_number,recipient_name,programme,certificate_title,description,certificate_type,service_name,period_start_date,period_end_date,issued_at,status,signer_name,signer_title").eq("certificate_number",number).maybeSingle();
   if(error)return sendError(res,error,500);
   if(!data||data.status!=="issued")return res.status(404).json({error:"No active STC certificate matches that number."});
   res.json({certificate:data,verified:true});

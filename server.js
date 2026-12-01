@@ -1502,7 +1502,7 @@ app.patch("/api/admin/:resource/:id", requireStaff, async (req, res) => {
   if (!editable) return res.status(404).json({ error: "Unknown admin resource." });
   const payload = Object.fromEntries(editable.filter(key => req.body?.[key] !== undefined).map(key => [key, req.body[key]]));
   if (resource==="enrollments" && payload.status!==undefined && !["pending","approved","in_progress","completed","rejected","withdrawn"].includes(payload.status)) return res.status(400).json({error:"Choose a valid enrolment status."});
-  if (["certificates","awards"].includes(resource) && !["draft","issued","revoked"].includes(payload.status)) return res.status(400).json({error:"Credential status must be draft, issued or revoked."});
+  if (["certificates","awards"].includes(resource) && payload.status!==undefined && !["draft","issued","revoked"].includes(payload.status)) return res.status(400).json({error:"Credential status must be draft, issued or revoked."});
   if (resource === "invoices" && payload.status === "paid") {
     return res.status(400).json({ error: "Invoices are marked paid only after server-side payment verification." });
   }

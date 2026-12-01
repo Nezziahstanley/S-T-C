@@ -604,9 +604,11 @@
         const type=modal.querySelector("#stcCertificateType"),recipient=modal.querySelector("#stcCertificateRecipient"),enrol=modal.querySelector("#stcCertificateEnrollment"),project=modal.querySelector("#stcCertificateProject"),enrolWrap=modal.querySelector("#stcCertificateEnrollmentWrap"),projectWrap=modal.querySelector("#stcCertificateProjectWrap"),programme=modal.querySelector("#stcCertificateProgramme"),title=modal.querySelector("#stcCertificateTitle");
         const close=()=>modal.classList.add("hidden");modal.querySelector("#stcCertificateIssueClose").onclick=close;modal.querySelector("#stcCertificateIssueCancel").onclick=close;
         const refreshSourceOptions=()=>{
-          const selected=recipient.value,kind=type.value,courseRows=enrollments.filter(x=>String(x.user_id)===selected),projectRows=projects.filter(x=>String(x.client_user_id)===selected);
+          const selected=recipient.value,kind=type.value,previousEnrol=enrol.value,previousProject=project.value,courseRows=enrollments.filter(x=>String(x.user_id)===selected),projectRows=projects.filter(x=>String(x.client_user_id)===selected);
           enrol.innerHTML='<option value="">Choose a completed enrolment</option>'+courseRows.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.course_name||"Training programme")+' · '+esc(x.student_name||"Student")+'</option>').join("");
           project.innerHTML='<option value="">Choose a completed project</option>'+projectRows.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.title||"Completed project")+'</option>').join("");
+          if(courseRows.some(x=>String(x.id)===previousEnrol))enrol.value=previousEnrol;
+          if(projectRows.some(x=>String(x.id)===previousProject))project.value=previousProject;
           enrolWrap.classList.toggle("hidden",kind!=="course");projectWrap.classList.toggle("hidden",kind!=="service");enrol.required=kind==="course";project.required=kind==="service";
           const source=kind==="course"?courseRows.find(x=>String(x.id)===enrol.value):projectRows.find(x=>String(x.id)===project.value);
           if(source)programme.value=kind==="course"?(source.course_name||""):(source.title||"");

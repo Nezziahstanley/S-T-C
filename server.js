@@ -880,7 +880,10 @@ app.post("/api/admin/certificates", requireStaff, async (req,res) => {
   }
   const template_key=certificate_file_key?"uploaded":clean(req.body?.template_key)||"stc-classic";
   const certificate_number="STC-CERT-"+new Date().getFullYear()+"-"+crypto.randomUUID().slice(0,8).toUpperCase();
-  const {data,error}=await db.from("stc_certificates").insert({user_id,enrollment_id,project_id:certificate_type==="service"?project_id:null,certificate_number,recipient_name,programme,certificate_title,description,grade,certificate_type,service_name:certificate_type==="service"?programme:null,signer_name:sig.signer_name,signer_title:sig.signer_title,signature_key:sig.signature_key,template_key,certificate_file_key,certificate_file_name,certificate_file_type,created_by:req.user.id,status:"issued"}).select("*").single();
+  const period_start_date=clean(req.body?.period_start_date)||null, period_end_date=clean(req.body?.period_end_date)||null;
+  if ((period_start_date&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(period_start_date))||(period_end_date&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(period_end_date))) return res.status(400).json({error:"Enter valid programme start and end dates."});
+  if(period_start_date&&period_end_date&&period_end_date<period_start_date)return res.status(400).json({error:"The programme end date cannot be before its start date."});
+  const {data,error}=await db.from("stc_certificates").insert({user_id,enrollment_id,project_id:certificate_type==="service"?project_id:null,certificate_number,recipient_name,programme,certificate_title,description,grade,certificate_type,service_name:certificate_type==="service"?programme:null,period_start_date,period_end_date,issued_at:new Date().toISOString(),signer_name:sig.signer_name,signer_title:sig.signer_title,signature_key:sig.signature_key,template_key,certificate_file_key,certificate_file_name,certificate_file_type,created_by:req.user.id,status:"issued"}).select("*").single();
   if(error){if(certificate_file_key)await db.storage.from("stc-private-files").remove([certificate_file_key]);return sendError(res,error,400);}
   await db.from("stc_notifications").insert({user_id,title:"A new STC certificate is ready",body:"Your "+programme+" certificate "+certificate_number+" is now available in your STC workspace."});
   await audit(req.user,"issue_certificate","certificates",data.id,{certificate_number,certificate_type});
@@ -1902,6 +1905,8 @@ app.get("/{*splat}", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "index.ht
 ensureStaffPermissionSchema().then(async () => {
   await authDatabasePool.query("CREATE TABLE IF NOT EXISTS public.stc_account_controls (user_id TEXT PRIMARY KEY,status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','suspended','locked')),reason TEXT,updated_by TEXT,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
   await ensureDirectoryRecordSchema();
+  await authDatabasePool.query("ALTER TABLE public.stc_certificates ADD COLUMN IF NOT EXISTS period_start_date DATE");
+  await authDatabasePool.query("ALTER TABLE public.stc_certificates ADD COLUMN IF NOT EXISTS period_end_date DATE");
   app.listen(PORT, () => console.log("Stanley Tech Connect platform listening on " + PORT));
 }).catch(error => {
   console.error("STC staff permission schema initialization failed:", error);

@@ -881,7 +881,7 @@ app.post("/api/admin/certificates", requireStaff, async (req,res) => {
   const template_key=certificate_file_key?"uploaded":clean(req.body?.template_key)||"stc-classic";
   const certificate_number="STC-CERT-"+new Date().getFullYear()+"-"+crypto.randomUUID().slice(0,8).toUpperCase();
   const period_start_date=clean(req.body?.period_start_date)||null, period_end_date=clean(req.body?.period_end_date)||null;
-  if ((period_start_date&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(period_start_date))||(period_end_date&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(period_end_date))) return res.status(400).json({error:"Enter valid programme start and end dates."});
+  if ((period_start_date&&!/^\d{4}-\d{2}-\d{2}$/.test(period_start_date))||(period_end_date&&!/^\d{4}-\d{2}-\d{2}$/.test(period_end_date))) return res.status(400).json({error:"Enter valid programme start and end dates."});
   if(period_start_date&&period_end_date&&period_end_date<period_start_date)return res.status(400).json({error:"The programme end date cannot be before its start date."});
   const {data,error}=await db.from("stc_certificates").insert({user_id,enrollment_id,project_id:certificate_type==="service"?project_id:null,certificate_number,recipient_name,programme,certificate_title,description,grade,certificate_type,service_name:certificate_type==="service"?programme:null,period_start_date,period_end_date,issued_at:new Date().toISOString(),signer_name:sig.signer_name,signer_title:sig.signer_title,signature_key:sig.signature_key,template_key,certificate_file_key,certificate_file_name,certificate_file_type,created_by:req.user.id,status:"issued"}).select("*").single();
   if(error){if(certificate_file_key)await db.storage.from("stc-private-files").remove([certificate_file_key]);return sendError(res,error,400);}
@@ -1394,7 +1394,7 @@ app.post("/api/admin/enrollments", requireStaff, async (req,res)=>{
  const statuses=["pending","approved","in_progress","completed","rejected","withdrawn"];
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId))return res.status(400).json({error:"Choose a valid STC student account."});
  if(!course||course.length>160||mode.length>40||institution.length>180||department.length>160||level.length>80||duration.length>80||supervisor.length>160||!statuses.includes(status))return res.status(400).json({error:"Check the enrolment details."});
- if(start&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(start))return res.status(400).json({error:"Enter a valid start date."});
+ if(start&&!/^\d{4}-\d{2}-\d{2}$/.test(start))return res.status(400).json({error:"Enter a valid start date."});
  try{const student=await authDatabasePool.query("SELECT institution,department,study_level FROM public.stc_profiles WHERE user_id=$1 AND account_type='student'",[userId]);if(!student.rowCount)return res.status(404).json({error:"The selected account does not have a student profile."});const p=student.rows[0];const q=await db.from("stc_training_enrollments").insert({user_id:userId,course_name:course,mode,institution:institution||p.institution||null,department:department||p.department||null,study_level:level||p.study_level||null,placement_duration:duration||null,start_date:start||null,supervisor:supervisor||null,status}).select("*").single();if(q.error)return sendError(res,q.error,400);await audit(req.user,"create","enrollments",q.data.id,{user_id:userId,course_name:course});await db.from("stc_notifications").insert({user_id:userId,title:"Training enrolment updated",body:"You have been added to "+course+". Current status: "+status.replaceAll("_"," ")+ "."});res.status(201).json({item:q.data,message:"Training enrolment created."});}catch(e){return sendError(res,e,400);}
 });
 app.post("/api/admin/:resource", requireStaff, async (req, res) => {
@@ -1726,7 +1726,7 @@ app.post("/api/student/enrollments", requireUser, async (req, res) => {
   }
   const { data, error } = await db.from("stc_training_enrollments").insert({
     user_id: req.user.id, course_name, mode, institution, department, study_level,
-    placement_duration, start_date: /^\\d{4}-\\d{2}-\\d{2}$/.test(start_date) ? start_date : null
+    placement_duration, start_date: /^\d{4}-\d{2}-\d{2}$/.test(start_date) ? start_date : null
   }).select("*").single();
   if (error) return sendError(res, error, 400);
   await audit(req.user, "submit_training_enrollment", "training_enrollments", data.id, { course_name });
@@ -1820,7 +1820,7 @@ app.put("/api/admin/payment-settings", requireStaff, async (req, res) => {
   const account_name = clean(req.body?.account_name);
   const account_number = clean(req.body?.account_number);
   const transfer_instructions = clean(req.body?.transfer_instructions);
-  if (bank_name.length > 100 || account_name.length > 120 || (account_number && !/^\\d{10}$/.test(account_number)) || transfer_instructions.length > 800) {
+  if (bank_name.length > 100 || account_name.length > 120 || (account_number && !/^\d{10}$/.test(account_number)) || transfer_instructions.length > 800) {
     return res.status(400).json({ error: "Check the bank details. Nigerian account numbers must contain 10 digits." });
   }
   const { data, error } = await db.from("stc_payment_settings").upsert({

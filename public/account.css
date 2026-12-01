@@ -553,3 +553,14 @@
 .stc-certificate-workspace-card small{font-size:10px;color:#94a3b8}
 .stc-certificate-open{border:0;border-radius:9px;padding:9px 12px;background:#102c54;color:#fff;font-size:11px;font-weight:700;text-decoration:none;white-space:nowrap;cursor:pointer}
 @media(max-width:680px){.stc-signature-pad-wrap,.stc-certificate-issue-form .stc-certificate-method-field,.stc-certificate-designed-panel,.stc-certificate-upload-panel{grid-column:1}.stc-certificate-workspace-grid{grid-template-columns:1fr}.stc-certificate-workspace-card{align-items:flex-start;flex-wrap:wrap}.stc-certificate-open{margin-left:54px}.stc-certificate-preview{padding:8px}.stc-certificate-preview h2{font-size:21px}}
+
+
+/* Certificate studio upgrades */
+.stc-certificate-recipient-tools{grid-column:1/-1;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px;border:1px solid #dce5ef;border-radius:12px;background:#f8fafc}
+.stc-certificate-recipient-tools strong{margin-right:auto;color:#142b48}.stc-certificate-recipient-tools span{font-size:12px;color:#64748b}
+.stc-certificate-recipient-list{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:230px;overflow:auto;padding:10px;border:1px solid #e2e8f0;border-radius:12px;background:#fff}
+.stc-certificate-recipient-option{display:flex;align-items:center;gap:10px;padding:9px;border:1px solid #e7edf4;border-radius:10px;cursor:pointer}
+.stc-certificate-recipient-option input{width:auto;flex:0 0 auto}.stc-certificate-recipient-option span{display:grid;gap:3px}.stc-certificate-recipient-option strong{font-size:12px;color:#172554}.stc-certificate-recipient-option small{font-size:10px;color:#64748b}
+.stc-certificate-preview{position:relative;overflow:hidden}.stc-certificate-preview-inner{position:relative;overflow:hidden}.stc-certificate-preview-watermark{position:absolute;width:230px;height:230px;object-fit:contain;opacity:.07;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}.stc-certificate-preview-logo{width:48px;height:48px;object-fit:contain}.stc-certificate-preview-inner>*:not(.stc-certificate-preview-watermark){position:relative;z-index:1}.stc-preview-description{max-width:680px}
+.stc-certificate-issue-form>label small{display:block;margin-top:5px;color:#64748b;font-size:11px}
+@media(max-width:680px){.stc-certificate-recipient-list{grid-template-columns:1fr}.stc-certificate-recipient-tools{align-items:flex-start}.stc-certificate-recipient-tools strong{width:100%}}

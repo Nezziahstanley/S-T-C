@@ -887,6 +887,20 @@ app.get("/api/public/certificates/:number", async (req,res)=>{
   res.json({certificate:data,verified:true});
 });
 
+app.get("/api/admin/certificates", requireStaff, async (req,res) => {
+  if (!(await staffCan(req,"certificates","read"))) return res.status(403).json({error:"Your role cannot view certificates."});
+  const [records,total,issued,draft,revoked]=await Promise.all([
+    db.from("stc_certificates").select("*").order("created_at",{ascending:false}).limit(500),
+    db.from("stc_certificates").select("id",{count:"exact",head:true}),
+    db.from("stc_certificates").select("id",{count:"exact",head:true}).eq("status","issued"),
+    db.from("stc_certificates").select("id",{count:"exact",head:true}).eq("status","draft"),
+    db.from("stc_certificates").select("id",{count:"exact",head:true}).eq("status","revoked")
+  ]);
+  const error=[records,total,issued,draft,revoked].find(x=>x.error)?.error;
+  if(error)return sendError(res,error,500);
+  res.json({items:records.data||[],total:total.count||0,counts:{total:total.count||0,issued:issued.count||0,draft:draft.count||0,revoked:revoked.count||0},limit:500});
+});
+
 const adminTables = {
   enrollments: "stc_training_enrollments", enquiries: "stc_enquiries", projects: "stc_projects", quotes: "stc_quotes",
   invoices: "stc_invoices", payments: "stc_payments", tickets: "stc_tickets",

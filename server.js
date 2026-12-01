@@ -491,12 +491,17 @@ app.get("/api/student/dashboard", requireUser, async (req, res) => {
   const results = await Promise.all([
     db.from("stc_training_enrollments").select("*").eq("user_id", uid).order("created_at", { ascending: false }),
     db.from("stc_notifications").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(30),
-    db.from("stc_certificates").select("id,certificate_number,programme,issued_at,status").eq("user_id", uid).eq("status", "issued").order("issued_at", { ascending: false }),
+    db.from("stc_certificates").select("*").eq("user_id", uid).eq("status", "issued").order("issued_at", { ascending: false }),
     db.from("stc_awards").select("id,award_number,award_title,issued_at,status").eq("user_id", uid).eq("status", "issued").order("issued_at", { ascending: false })
   ]);
   const error = results.find(item => item.error)?.error;
   if (error) return sendError(res, error, 500);
-  res.json({ profile: profile || {}, enrollments: results[0].data || [], notifications: results[1].data || [], certificates: results[2].data || [], awards: results[3].data || [] });
+  const studentCertificates=await Promise.all((results[2].data||[]).map(async item=>({
+    ...item,signature_key:undefined,certificate_file_key:undefined,
+    signature_url:item.signature_key?(await db.storage.from("stc-private-files").createSignedUrl(item.signature_key,600)).data?.signedUrl||null:null,
+    certificate_file_url:item.certificate_file_key?(await db.storage.from("stc-private-files").createSignedUrl(item.certificate_file_key,600)).data?.signedUrl||null:null
+  })));
+  res.json({ profile: profile || {}, enrollments: results[0].data || [], notifications: results[1].data || [], certificates: studentCertificates, awards: results[3].data || [] });
 });
 
 // Client portal
@@ -521,7 +526,11 @@ app.get("/api/client/dashboard", requireUser, async (req, res) => {
   ]);
   if (certificates.error || awards.error) return sendError(res, certificates.error || awards.error, 500);
   const avatarUrl = profile.data?.avatar_key ? (await db.storage.from("stc-private-files").createSignedUrl(profile.data.avatar_key, 600)).data?.signedUrl || null : null;
-  const signedCertificates = await Promise.all((certificates.data || []).map(async item => ({ ...item, signature_key: undefined, signature_url: item.signature_key ? (await db.storage.from("stc-private-files").createSignedUrl(item.signature_key, 600)).data?.signedUrl || null : null })));
+  const signedCertificates = await Promise.all((certificates.data || []).map(async item => ({
+    ...item,signature_key:undefined,certificate_file_key:undefined,
+    signature_url:item.signature_key?(await db.storage.from("stc-private-files").createSignedUrl(item.signature_key,600)).data?.signedUrl||null:null,
+    certificate_file_url:item.certificate_file_key?(await db.storage.from("stc-private-files").createSignedUrl(item.certificate_file_key,600)).data?.signedUrl||null:null
+  })));
   const signedAwards = await Promise.all((awards.data || []).map(async item => ({ ...item, signature_url: item.signature_key ? (await db.storage.from("stc-private-files").createSignedUrl(item.signature_key, 600)).data?.signedUrl || null : null })));
   res.json({
     profile: profile.data || {}, projects: projects.data || [], quotes: quotes.data || [],
@@ -856,9 +865,22 @@ app.post("/api/admin/certificates", requireStaff, async (req,res) => {
   if(certificate_type==="service") { if(!project_id)return res.status(400).json({error:"Select a completed client project or service before issuing a service certificate."}); const {data:project}=await db.from("stc_projects").select("id").eq("id",project_id).eq("client_user_id",user_id).eq("status","completed").maybeSingle(); if(!project)return res.status(409).json({error:"Service certificates can only be issued for completed projects belonging to the selected user."}); }
   const {data:sig}=await db.from("stc_brand_signatures").select("signer_name,signer_title,signature_key").eq("id",1).maybeSingle();
   if(!sig?.signature_key||!sig.signer_name||!sig.signer_title)return res.status(409).json({error:"Save the CEO electronic signature and signatory details first."});
+  let certificate_file_key=null,certificate_file_name=null,certificate_file_type=null;
+  if(req.body?.custom_file_base64){
+    const raw=clean(req.body.custom_file_base64),match=raw.match(/^data:(application\/pdf|image\/png|image\/jpeg);base64,([A-Za-z0-9+/=]+)$/);
+    if(!match)return res.status(400).json({error:"Upload a PDF, PNG or JPG certificate file."});
+    const bytes=Buffer.from(match[2],"base64");
+    if(!bytes.length||bytes.length>8*1024*1024)return res.status(400).json({error:"Uploaded certificate must be 8 MB or smaller."});
+    certificate_file_type=match[1];certificate_file_name=clean(req.body.custom_file_name).replace(/[^a-zA-Z0-9._ -]/g,"").slice(0,180)||"STC-certificate";
+    const extension=certificate_file_type==="application/pdf"?"pdf":certificate_file_type==="image/png"?"png":"jpg";
+    certificate_file_key="certificates/uploads/"+crypto.randomUUID()+"."+extension;
+    const {error:uploadError}=await db.storage.from("stc-private-files").upload(certificate_file_key,bytes,{contentType:certificate_file_type,upsert:false});
+    if(uploadError)return sendError(res,uploadError,400);
+  }
+  const template_key=certificate_file_key?"uploaded":clean(req.body?.template_key)||"stc-classic";
   const certificate_number="STC-CERT-"+new Date().getFullYear()+"-"+crypto.randomUUID().slice(0,8).toUpperCase();
-  const {data,error}=await db.from("stc_certificates").insert({user_id,enrollment_id,project_id:certificate_type==="service"?project_id:null,certificate_number,recipient_name,programme,certificate_title,description,grade,certificate_type,service_name:certificate_type==="service"?programme:null,signer_name:sig.signer_name,signer_title:sig.signer_title,signature_key:sig.signature_key,created_by:req.user.id,status:"issued"}).select("*").single();
-  if(error)return sendError(res,error,400);
+  const {data,error}=await db.from("stc_certificates").insert({user_id,enrollment_id,project_id:certificate_type==="service"?project_id:null,certificate_number,recipient_name,programme,certificate_title,description,grade,certificate_type,service_name:certificate_type==="service"?programme:null,signer_name:sig.signer_name,signer_title:sig.signer_title,signature_key:sig.signature_key,template_key,certificate_file_key,certificate_file_name,certificate_file_type,created_by:req.user.id,status:"issued"}).select("*").single();
+  if(error){if(certificate_file_key)await db.storage.from("stc-private-files").remove([certificate_file_key]);return sendError(res,error,400);}
   await db.from("stc_notifications").insert({user_id,title:"A new STC certificate is ready",body:"Your "+programme+" certificate "+certificate_number+" is now available in your STC workspace."});
   await audit(req.user,"issue_certificate","certificates",data.id,{certificate_number,certificate_type});
   res.status(201).json({certificate:data,message:"Certificate issued successfully."});

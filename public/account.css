@@ -484,3 +484,21 @@
 
 /* Training enrolment workspace */
 .stc-dash-resource-table .stc-staff-row-actions{display:flex;flex-wrap:wrap;gap:6px}.stc-dash-resource-table .stc-staff-row-actions button{white-space:nowrap}
+
+
+/* STC certificate management */
+.stc-certificate-summary{margin-bottom:18px}
+.stc-certificate-settings{margin:18px 0 22px}
+.stc-certificate-signature-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px;margin-top:18px}
+.stc-certificate-signature-form .stc-field{margin:0}
+.stc-certificate-signature-form .stc-field:nth-child(3){grid-column:1/-1}
+.stc-certificate-signature-preview{grid-column:1/-1;display:flex;align-items:center;gap:14px;min-height:76px;padding:12px 16px;border:1px dashed #cbd8e6;border-radius:12px;background:#f8fbff;color:#64748b;font-size:13px}
+.stc-certificate-signature-preview img{max-width:220px;max-height:68px;object-fit:contain;background:#fff;border-radius:6px;padding:4px}
+.stc-certificate-signature-actions{grid-column:1/-1;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.stc-certificate-issue-card{width:min(760px,96vw);max-height:90vh;overflow:auto}
+.stc-certificate-issue-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;margin-top:18px}
+.stc-certificate-issue-form .stc-field{margin:0}
+.stc-certificate-issue-form .stc-field:nth-child(1),.stc-certificate-issue-form .stc-field:nth-child(2),.stc-certificate-issue-form .stc-field:nth-child(5),.stc-certificate-issue-form .stc-field:nth-child(8){grid-column:1/-1}
+.stc-certificate-issue-form .stc-admin-edit-actions,.stc-certificate-issue-form #stcCertificateIssueStatus{grid-column:1/-1}
+.stc-certificate-issue-form select,.stc-certificate-issue-form input,.stc-certificate-issue-form textarea,.stc-certificate-signature-form input{width:100%;min-width:0}
+@media(max-width:680px){.stc-certificate-signature-form,.stc-certificate-issue-form{grid-template-columns:1fr}.stc-certificate-signature-form .stc-field,.stc-certificate-issue-form .stc-field,.stc-certificate-issue-form .stc-admin-edit-actions,.stc-certificate-issue-form #stcCertificateIssueStatus{grid-column:1}.stc-certificate-signature-actions{align-items:flex-start;flex-direction:column}}

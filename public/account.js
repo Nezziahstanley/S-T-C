@@ -611,7 +611,7 @@
           if(projectRows.some(x=>String(x.id)===previousProject))project.value=previousProject;
           enrolWrap.classList.toggle("hidden",kind!=="course");projectWrap.classList.toggle("hidden",kind!=="service");enrol.required=kind==="course";project.required=kind==="service";
           const source=kind==="course"?courseRows.find(x=>String(x.id)===enrol.value):projectRows.find(x=>String(x.id)===project.value);
-          if(source)programme.value=kind==="course"?(source.course_name||""):(source.title||"");
+          programme.value=source?(kind==="course"?(source.course_name||""):(source.title||"")):"";
           title.value=kind==="course"?"Certificate of Completion":"Certificate of Project Completion";
         };
         type.addEventListener("change",refreshSourceOptions);recipient.addEventListener("change",refreshSourceOptions);enrol.addEventListener("change",refreshSourceOptions);project.addEventListener("change",refreshSourceOptions);refreshSourceOptions();
@@ -647,7 +647,7 @@
         const result = await request("/api/admin/"+encodeURIComponent(requestedResource));
         const items = result.items || result.students || [];
         const certificateCounts=result.counts||null;
-        const keys = requestedResource==="clients"?["full_name","email","company","phone","project_count","invoice_count"]:requestedResource==="staff"?["full_name","phone","department","role","is_active","user_id"]:requestedResource==="profiles"?["full_name","email","account_type","phone","institution","department","student_number","profile_complete","email_verified","staff_role","created_at"]:requestedResource==="students"?["full_name","email","student_number","institution","department","study_level","training_count"]:requestedResource==="enrollments"?["student_name","email","course_name","mode","start_date","status","created_at"]:Object.keys(items[0] || {}).filter(k=>!["raw","content"].includes(k));
+        const keys = requestedResource==="certificates"?["certificate_number","recipient_name","certificate_title","programme","grade","certificate_type","status"]:requestedResource==="clients"?["full_name","email","company","phone","project_count","invoice_count"]:requestedResource==="staff"?["full_name","phone","department","role","is_active","user_id"]:requestedResource==="profiles"?["full_name","email","account_type","phone","institution","department","student_number","profile_complete","email_verified","staff_role","created_at"]:requestedResource==="students"?["full_name","email","student_number","institution","department","study_level","training_count"]:requestedResource==="enrollments"?["student_name","email","course_name","mode","start_date","status","created_at"]:Object.keys(items[0] || {}).filter(k=>!["raw","content"].includes(k));
         const heading = resourceNames[requestedResource] || requestedResource;
         const profileColumnLabels={full_name:"Full name",email:"Email address",account_type:"Account category",phone:"Phone",institution:"Institution / Company",department:"Department",student_number:"Student number"};
         const columns = keys.slice(0,requestedResource==="profiles"?8:7).map(key=>'<th>'+esc(requestedResource==="profiles"?(profileColumnLabels[key]||key):key.replaceAll("_"," "))+'</th>').join("");

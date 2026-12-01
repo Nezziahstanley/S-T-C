@@ -589,7 +589,6 @@
       }catch(error){setStatus(error.message,true);}
       finally{signatureSaving=false;}
     };
-    let drawing=false;
     canvas?.addEventListener("pointerdown",e=>{drawing=true;signatureDrawn=true;canvas.setPointerCapture(e.pointerId);const p=point(e);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+.1,p.y+.1);ctx.stroke();});
     canvas?.addEventListener("pointermove",e=>{if(!drawing)return;const p=point(e);ctx.lineTo(p.x,p.y);ctx.stroke();});
     const finish=()=>{if(drawing){drawing=false;if(signaturePreview)signaturePreview.textContent="Signature captured. Saving automatically…";saveSignature(true);}};

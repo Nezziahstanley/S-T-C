@@ -816,10 +816,11 @@ app.get("/api/account/avatar", requireUser, async (req, res) => {
 // CEO electronic signature and issuance workflow
 app.get("/api/admin/signature", requireStaff, async (req, res) => {
   if (req.staffRole !== "super_admin") return res.status(403).json({ error: "Only the CEO administrator can manage the official signature." });
-  const { data, error } = await db.from("stc_brand_signatures").select("*").eq("id",1).maybeSingle();
+  let { data, error } = await db.from("stc_brand_signatures").select("*").eq("id",1).maybeSingle();
   if (error) return sendError(res, error, 500);
+  if (!data) { const seeded=await db.from("stc_brand_signatures").upsert({id:1,signer_name:"Vincent Stanley Azubuike",signer_title:"Founder & Chief Executive Officer"},{onConflict:"id"}).select("*").single(); data=seeded.data; error=seeded.error; if(error)return sendError(res,error,500); }
   const signature_url = data?.signature_key ? (await db.storage.from("stc-private-files").createSignedUrl(data.signature_key,600)).data?.signedUrl || null : null;
-  res.json({ signature: data || {}, signature_url });
+  res.json({ signature: { ...(data||{}), signer_name:data?.signer_name||"Vincent Stanley Azubuike", signer_title:data?.signer_title||"Founder & Chief Executive Officer" }, signature_url });
 });
 app.put("/api/admin/signature", requireStaff, async (req, res) => {
   if (req.staffRole !== "super_admin") return res.status(403).json({ error: "Only the CEO administrator can sign official STC documents." });

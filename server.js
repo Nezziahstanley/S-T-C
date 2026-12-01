@@ -1490,7 +1490,7 @@ app.patch("/api/admin/:resource/:id", requireStaff, async (req, res) => {
   }
   if (!(await staffCan(req, resource, "update"))) return res.status(403).json({ error: "Your staff role cannot edit this section." });
   const editable = {
-    certificates: ["status"], awards: ["status"], enrollments: ["course_name","mode","institution","department","study_level","placement_duration","start_date","supervisor","status"], enquiries: ["status"], projects: ["title", "description", "service", "status", "progress", "start_date", "due_date"],
+    certificates: ["recipient_name","programme","certificate_title","description","grade","status"], awards: ["status"], enrollments: ["course_name","mode","institution","department","study_level","placement_duration","start_date","supervisor","status"], enquiries: ["status"], projects: ["title", "description", "service", "status", "progress", "start_date", "due_date"],
     quotes: ["title", "description", "amount", "currency", "status", "valid_until"],
     invoices: ["description", "amount", "currency", "status", "due_date"],
     tickets: ["status", "priority"],

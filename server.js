@@ -1490,7 +1490,7 @@ app.patch("/api/admin/:resource/:id", requireStaff, async (req, res) => {
   }
   if (!(await staffCan(req, resource, "update"))) return res.status(403).json({ error: "Your staff role cannot edit this section." });
   const editable = {
-    certificates: ["status"], awards: ["status"], enrollments: ["course_name","mode","institution","department","study_level","placement_duration","start_date","supervisor","status"], enquiries: ["status"], projects: ["title", "description", "service", "status", "progress", "start_date", "due_date"],
+    certificates: ["certificate_title","programme","grade","description","status"], awards: ["status"], enrollments: ["course_name","mode","institution","department","study_level","placement_duration","start_date","supervisor","status"], enquiries: ["status"], projects: ["title", "description", "service", "status", "progress", "start_date", "due_date"],
     quotes: ["title", "description", "amount", "currency", "status", "valid_until"],
     invoices: ["description", "amount", "currency", "status", "due_date"],
     tickets: ["status", "priority"],
@@ -1502,7 +1502,19 @@ app.patch("/api/admin/:resource/:id", requireStaff, async (req, res) => {
   if (!editable) return res.status(404).json({ error: "Unknown admin resource." });
   const payload = Object.fromEntries(editable.filter(key => req.body?.[key] !== undefined).map(key => [key, req.body[key]]));
   if (resource==="enrollments" && payload.status!==undefined && !["pending","approved","in_progress","completed","rejected","withdrawn"].includes(payload.status)) return res.status(400).json({error:"Choose a valid enrolment status."});
-  if (["certificates","awards"].includes(resource) && !["draft","issued","revoked"].includes(payload.status)) return res.status(400).json({error:"Credential status must be draft, issued or revoked."});
+  if (["certificates","awards"].includes(resource) && payload.status!==undefined && !["draft","issued","revoked"].includes(payload.status)) return res.status(400).json({error:"Credential status must be draft, issued or revoked."});
+  if(resource==="certificates"){
+    if(payload.certificate_title!==undefined&&(!String(payload.certificate_title).trim()||String(payload.certificate_title).length>160))return res.status(400).json({error:"Certificate title is required and must be 160 characters or fewer."});
+    if(payload.programme!==undefined&&(!String(payload.programme).trim()||String(payload.programme).length>180))return res.status(400).json({error:"Programme name is required and must be 180 characters or fewer."});
+    if(payload.grade!==undefined&&String(payload.grade).length>80)return res.status(400).json({error:"Grade must be 80 characters or fewer."});
+    if(payload.description!==undefined&&String(payload.description).length>2000)return res.status(400).json({error:"Description must be 2,000 characters or fewer."});
+    if(payload.status==="issued"){
+      const {data:sig,error:sigError}=await db.from("stc_brand_signatures").select("signer_name,signer_title,signature_key").eq("id",1).maybeSingle();
+      if(sigError)return sendError(res,sigError,500);
+      if(!sig?.signer_name||!sig?.signer_title||!sig?.signature_key)return res.status(409).json({error:"Save the official signatory name, title and PNG signature before issuing this certificate."});
+      payload.signer_name=sig.signer_name;payload.signer_title=sig.signer_title;payload.signature_key=sig.signature_key;payload.issued_at=new Date().toISOString();
+    }
+  }
   if (resource === "invoices" && payload.status === "paid") {
     return res.status(400).json({ error: "Invoices are marked paid only after server-side payment verification." });
   }

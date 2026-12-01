@@ -222,7 +222,8 @@ async function loadPublic() {
     { slug:"computer-training", name:"Computer Training" },
     { slug:"it-consulting", name:"IT Consulting" },
     { slug:"student-projects", name:"Student Project Support" },
-    { slug:"computer-repairs", name:"Computer Repairs" }
+    { slug:"computer-repairs", name:"Computer Repairs" },
+    { slug:"certificate-design-issuance", name:"Certificate Design & Issuance" }
   ];
   const serviceItems = services.status === "fulfilled" && services.value.services?.length
     ? services.value.services : fallbackServices;
@@ -241,7 +242,8 @@ async function loadPublic() {
     "computer-training": { description:"Practical computer training: MS Office, Web Design, Programming and more.", features:["Basic computing","MS Office Suite","Web Design","Programming basics"] },
     "it-consulting": { description:"Strategic technology guidance for individuals, students and businesses.", features:["Tech strategy","Software recommendations","Network setup","Digital transformation"] },
     "student-projects": { description:"End-to-end project support: development, documentation and defense prep.", features:["System development","Documentation","Slides & defense prep","Source code support"] },
-    "computer-repairs": { description:"Fast, reliable repairs to get you back up and running.", features:["Hardware diagnostics","Software fixes","Virus removal","Upgrades"] }
+    "computer-repairs": { description:"Fast, reliable repairs to get you back up and running.", features:["Hardware diagnostics","Software fixes","Virus removal","Upgrades"] },
+    "certificate-design-issuance": { description:"Professionally designed, personalized certificates for training, SIWES, achievements and organisations, with optional printing-ready digital delivery.", features:["Custom certificate design","Training & SIWES certificates","Personalized names and details","Digital certificate preparation"] }
   };
   const icons = [
     '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 21h8m-4-4v4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',

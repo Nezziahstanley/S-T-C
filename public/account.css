@@ -564,3 +564,11 @@
 .stc-certificate-preview{position:relative;overflow:hidden}.stc-certificate-preview-inner{position:relative;overflow:hidden}.stc-certificate-preview-watermark{position:absolute;width:230px;height:230px;object-fit:contain;opacity:.07;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}.stc-certificate-preview-logo{width:48px;height:48px;object-fit:contain}.stc-certificate-preview-inner>*:not(.stc-certificate-preview-watermark){position:relative;z-index:1}.stc-preview-description{max-width:680px}
 .stc-certificate-issue-form>label small{display:block;margin-top:5px;color:#64748b;font-size:11px}
 @media(max-width:680px){.stc-certificate-recipient-list{grid-template-columns:1fr}.stc-certificate-recipient-tools{align-items:flex-start}.stc-certificate-recipient-tools strong{width:100%}}
+
+.stc-certificate-preview.neon-blue{--cert-primary:#063b74;--cert-accent:#45c5ff}
+.stc-certificate-preview.python-gold{--cert-primary:#315a91;--cert-accent:#f2c14e}
+.stc-certificate-preview.javascript-yellow{--cert-primary:#665b08;--cert-accent:#f5d547}
+.stc-certificate-preview.database-blue{--cert-primary:#154b70;--cert-accent:#88c7df}
+.stc-certificate-preview.photo-rose{--cert-primary:#823a57;--cert-accent:#efb6c7}
+.stc-certificate-preview.motion-purple{--cert-primary:#51317d;--cert-accent:#c5a7f0}
+.stc-certificate-preview.hardware-graphite{--cert-primary:#353b44;--cert-accent:#b9c1cb}

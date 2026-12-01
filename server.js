@@ -879,7 +879,8 @@ app.post("/api/admin/certificates", requireStaff, async (req,res) => {
     if(uploadError)return sendError(res,uploadError,400);
   }
   const template_key=certificate_file_key?"uploaded":clean(req.body?.template_key)||"stc-classic";
-  const certificate_number="STC-CERT-"+new Date().getFullYear()+"-"+crypto.randomUUID().slice(0,8).toUpperCase();
+  const certificate_class=certificate_type==="course"?"INT":"CLT";
+  const certificate_number="STC-CERT-"+certificate_class+"-"+new Date().getFullYear()+"-"+crypto.randomUUID().replace(/-/g,"").slice(0,10).toUpperCase();
   const period_start_date=clean(req.body?.period_start_date)||null, period_end_date=clean(req.body?.period_end_date)||null;
   if ((period_start_date&&!/^\d{4}-\d{2}-\d{2}$/.test(period_start_date))||(period_end_date&&!/^\d{4}-\d{2}-\d{2}$/.test(period_end_date))) return res.status(400).json({error:"Enter valid programme start and end dates."});
   if(period_start_date&&period_end_date&&period_end_date<period_start_date)return res.status(400).json({error:"The programme end date cannot be before its start date."});

@@ -1349,18 +1349,19 @@ app.get("/api/admin/:resource", requireStaff, async (req, res) => {
   const table = adminTables[req.params.resource];
   if (!table) return res.status(404).json({ error: "Unknown admin resource." });
   if (!(await staffCan(req, req.params.resource, "read"))) return res.status(403).json({ error: "Your staff role cannot access this section." });
-  if (["projects","quotes"].includes(req.params.resource)) {
+  if (["projects","quotes","invoices"].includes(req.params.resource)) {
     try {
-      const tableName = req.params.resource === "projects" ? "stc_projects" : "stc_quotes";
+      const tableName = req.params.resource === "projects" ? "stc_projects" : req.params.resource === "quotes" ? "stc_quotes" : "stc_invoices";
       const result = await authDatabasePool.query(`
         SELECT r.*,
           COALESCE(NULLIF(profile.full_name,''), NULLIF(u.name,''), u.email, 'Unlinked client') AS client_name,
           u.email AS client_email,
-          ${req.params.resource === "quotes" ? "enquiry.subject AS enquiry_subject, enquiry.service AS enquiry_service" : "NULL::text AS enquiry_subject, NULL::text AS enquiry_service"}
+          ${req.params.resource === "quotes" ? "enquiry.subject AS enquiry_subject, enquiry.service AS enquiry_service, NULL::numeric AS total_paid, r.amount AS balance_due" : req.params.resource === "invoices" ? "NULL::text AS enquiry_subject, NULL::text AS enquiry_service, COALESCE(payments.total_paid,0)::numeric AS total_paid, GREATEST(COALESCE(r.amount,0)-COALESCE(payments.total_paid,0),0)::numeric AS balance_due" : "NULL::text AS enquiry_subject, NULL::text AS enquiry_service, NULL::numeric AS total_paid, NULL::numeric AS balance_due"}
         FROM public.${tableName} r
         LEFT JOIN public.stc_profiles profile ON profile.user_id = r.client_user_id
         LEFT JOIN auth."user" u ON u.id = r.client_user_id
         ${req.params.resource === "quotes" ? "LEFT JOIN public.stc_enquiries enquiry ON enquiry.id = r.enquiry_id" : ""}
+        ${req.params.resource === "invoices" ? "LEFT JOIN (SELECT invoice_id,SUM(amount) AS total_paid FROM public.stc_payments WHERE lower(status)='success' GROUP BY invoice_id) payments ON payments.invoice_id=r.id" : ""}
         ORDER BY r.created_at DESC NULLS LAST
         LIMIT 100
       `);
@@ -1474,6 +1475,23 @@ app.post("/api/admin/enrollments", requireStaff, async (req,res)=>{
  if(start&&!/^\d{4}-\d{2}-\d{2}$/.test(start))return res.status(400).json({error:"Enter a valid start date."});
  try{const student=await authDatabasePool.query("SELECT institution,department,study_level FROM public.stc_profiles WHERE user_id=$1 AND account_type='student'",[userId]);if(!student.rowCount)return res.status(404).json({error:"The selected account does not have a student profile."});const p=student.rows[0];const q=await db.from("stc_training_enrollments").insert({user_id:userId,course_name:course,mode,institution:institution||p.institution||null,department:department||p.department||null,study_level:level||p.study_level||null,placement_duration:duration||null,start_date:start||null,supervisor:supervisor||null,status}).select("*").single();if(q.error)return sendError(res,q.error,400);await audit(req.user,"create","enrollments",q.data.id,{user_id:userId,course_name:course});await db.from("stc_notifications").insert({user_id:userId,title:"Training enrolment updated",body:"You have been added to "+course+". Current status: "+status.replaceAll("_"," ")+ "."});res.status(201).json({item:q.data,message:"Training enrolment created."});}catch(e){return sendError(res,e,400);}
 });
+app.post("/api/admin/quotes/:id/convert-to-invoice", requireStaff, async (req,res) => {
+  if (!(await staffCan(req,"invoices","create"))) return res.status(403).json({error:"Your role cannot create invoices."});
+  const quoteId=Number(req.params.id);
+  if(!Number.isInteger(quoteId)||quoteId<1)return res.status(400).json({error:"Invalid quote ID."});
+  try {
+    const quote=await authDatabasePool.query("SELECT * FROM public.stc_quotes WHERE id=$1 LIMIT 1",[quoteId]);
+    if(!quote.rowCount)return res.status(404).json({error:"Quote not found."});
+    const source=quote.rows[0];
+    const existing=await authDatabasePool.query("SELECT id,reference FROM public.stc_invoices WHERE quote_id=$1 ORDER BY created_at DESC LIMIT 1",[quoteId]);
+    if(existing.rowCount)return res.status(409).json({error:"An invoice already exists for this quote.",invoice:existing.rows[0]});
+    const reference="STC-INV-"+new Date().getFullYear()+"-"+crypto.randomUUID().slice(0,8).toUpperCase();
+    const inserted=await authDatabasePool.query("INSERT INTO public.stc_invoices(client_user_id,project_id,quote_id,reference,description,amount,currency,status,due_date) VALUES($1,$2,$3,$4,$5,$6,$7,'pending',$8) RETURNING *",
+      [source.client_user_id,source.project_id||null,source.id,reference,[source.title,source.description,source.scope_of_work].filter(Boolean).join("\\n\\n"),Number(source.amount),source.currency||"NGN",req.body?.due_date||null]);
+    await audit(req.user,"convert_quote_to_invoice","invoices",inserted.rows[0].id,{quote_id:quoteId,quote_reference:source.reference});
+    return res.status(201).json({item:inserted.rows[0],message:"Invoice created from quote."});
+  } catch(error){return sendError(res,error,400);}
+});
 app.post("/api/admin/:resource", requireStaff, async (req, res) => {
   const resource = req.params.resource;
   const table = adminTables[resource];
@@ -1525,6 +1543,15 @@ app.post("/api/admin/:resource", requireStaff, async (req, res) => {
     portfolio: ["title", "slug", "category", "summary", "details", "url", "featured"]
   }[resource];
   const payload = Object.fromEntries(fields.filter(key => req.body?.[key] !== undefined).map(key => [key, req.body[key]]));
+  if (resource === "invoices") {
+    payload.reference = clean(payload.reference) || ("STC-INV-" + new Date().getFullYear() + "-" + crypto.randomUUID().slice(0,8).toUpperCase());
+    payload.currency = clean(payload.currency) || "NGN";
+    payload.status = clean(payload.status) || "pending";
+    payload.amount = Number(payload.amount);
+    if (!Number.isFinite(payload.amount) || payload.amount <= 0) return res.status(400).json({error:"Invoice amount must be greater than zero."});
+    if (!["draft","pending","partially_paid","overdue","cancelled"].includes(payload.status)) return res.status(400).json({error:"Choose a valid invoice status."});
+    if (payload.due_date && !/^\\d{4}-\\d{2}-\\d{2}$/.test(String(payload.due_date))) return res.status(400).json({error:"Enter a valid invoice due date."});
+  }
   if (resource === "quotes") {
     payload.reference = clean(payload.reference) || ("STC-QT-" + new Date().getFullYear() + "-" + crypto.randomUUID().slice(0,8).toUpperCase());
     payload.currency = clean(payload.currency) || "NGN";
@@ -1649,6 +1676,12 @@ app.patch("/api/admin/:resource/:id", requireStaff, async (req, res) => {
   }[resource];
   if (!editable) return res.status(404).json({ error: "Unknown admin resource." });
   const payload = Object.fromEntries(editable.filter(key => req.body?.[key] !== undefined).map(key => [key, req.body[key]]));
+  if (resource === "invoices") {
+    if (payload.amount !== undefined && (!Number.isFinite(Number(payload.amount)) || Number(payload.amount) <= 0)) return res.status(400).json({error:"Invoice amount must be greater than zero."});
+    if (payload.amount !== undefined) payload.amount = Number(payload.amount);
+    if (payload.status !== undefined && !["draft","pending","partially_paid","overdue","cancelled"].includes(payload.status)) return res.status(400).json({error:"Paid status is controlled by verified payments."});
+    if (payload.due_date && !/^\\d{4}-\\d{2}-\\d{2}$/.test(String(payload.due_date))) return res.status(400).json({error:"Enter a valid invoice due date."});
+  }
   if (resource === "quotes") {
     for (const key of ["amount","subtotal","discount_amount","tax_rate","tax_amount"]) if (payload[key] !== undefined && payload[key] !== null && payload[key] !== "" && (!Number.isFinite(Number(payload[key])) || Number(payload[key]) < 0)) return res.status(400).json({error:"Quote amounts and tax rate must be valid non-negative numbers."});
     if (payload.tax_rate !== undefined && Number(payload.tax_rate) > 100) return res.status(400).json({error:"Tax rate cannot exceed 100 percent."});

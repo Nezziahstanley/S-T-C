@@ -256,6 +256,22 @@ async function audit(user, action, entity, entityId, details = {}) {
   });
   if (error) console.error("Audit log failed:", error.message);
 }
+async function syncInvoicePaymentStatus(invoiceId, clientUserId) {
+  if (!invoiceId) return null;
+  let invoiceQuery=db.from("stc_invoices").select("id,amount,due_date").eq("id",invoiceId);
+  if(clientUserId) invoiceQuery=invoiceQuery.eq("client_user_id",clientUserId);
+  const {data:invoice,error:invoiceError}=await invoiceQuery.maybeSingle();
+  if(invoiceError) throw invoiceError;
+  if(!invoice) return null;
+  const {data:payments,error:paymentsError}=await db.from("stc_payments").select("amount").eq("invoice_id",invoiceId).eq("status","success");
+  if(paymentsError) throw paymentsError;
+  const paid=(payments||[]).reduce((sum,item)=>sum+Number(item.amount||0),0);
+  const total=Number(invoice.amount||0);
+  const status=paid+0.005>=total?"paid":paid>0?"partially_paid":invoice.due_date&&invoice.due_date<new Date().toISOString().slice(0,10)?"overdue":"pending";
+  const {error:updateError}=await db.from("stc_invoices").update({status}).eq("id",invoiceId);
+  if(updateError) throw updateError;
+  return {status,paid,balance:Math.max(0,total-paid)};
+}
 
 app.get("/api/health", (_req, res) => res.json({
   ok: true, service: "Stanley Tech Connect", version: "2.0.0"
@@ -290,10 +306,8 @@ app.post("/api/paystack/webhook", async (req, res) => {
   if (paymentError) return res.sendStatus(500);
 
   if (payment.invoice_id) {
-    const { error: invoiceError } = await db.from("stc_invoices")
-      .update({ status: "paid" }).eq("id", payment.invoice_id)
-      .eq("client_user_id", payment.client_user_id);
-    if (invoiceError) return res.sendStatus(500);
+    try { await syncInvoicePaymentStatus(payment.invoice_id,payment.client_user_id); }
+    catch(invoiceError){ console.error("Invoice payment status sync failed:",invoiceError.message); return res.sendStatus(500); }
   }
   if (payment.client_user_id) {
     const { error: noticeError } = await db.from("stc_notifications").insert({
@@ -654,8 +668,10 @@ app.get("/api/client/payments/verify", requireUser, async (req, res) => {
     gateway_reference: reference
   }).eq("id", payment.id);
   if (error) return sendError(res, error, 500);
-  if (payment.invoice_id) await db.from("stc_invoices").update({ status: "paid" })
-    .eq("id", payment.invoice_id).eq("client_user_id", req.user.id);
+  if (payment.invoice_id) {
+    try { await syncInvoicePaymentStatus(payment.invoice_id,req.user.id); }
+    catch(syncError){ return sendError(res,syncError,500); }
+  }
   res.json({ message: "Payment verified successfully.", reference });
 });
 
@@ -1345,6 +1361,37 @@ app.get("/api/admin/enrollments", requireStaff, async (req,res)=>{
  if(!(await staffCan(req,"enrollments","read")))return res.status(403).json({error:"Your staff role cannot view training enrolments."});
  try{const q=await authDatabasePool.query(`SELECT e.*,p.full_name AS student_name,p.student_number,u.email FROM public.stc_training_enrollments e LEFT JOIN public.stc_profiles p ON p.user_id=e.user_id LEFT JOIN auth."user" u ON u.id=e.user_id ORDER BY e.created_at DESC LIMIT 500`);res.json({items:q.rows,total:q.rowCount,limit:500});}catch(e){return sendError(res,e,500);}
 });
+app.get("/api/admin/payments", requireStaff, async (req,res) => {
+  if (!(await staffCan(req,"payments","read"))) return res.status(403).json({error:"Finance access is required."});
+  try {
+    const [rows,summary]=await Promise.all([
+      authDatabasePool.query(`
+        SELECT p.id,p.invoice_id,p.client_user_id,p.reference,p.amount,p.currency,p.method,p.status,
+          p.transaction_reference,p.gateway_reference,p.receipt_submitted_at,p.verified_at,
+          p.verified_by,p.rejection_reason,p.created_at,
+          (p.receipt_key IS NOT NULL) AS has_receipt,
+          COALESCE(NULLIF(profile.full_name,''),NULLIF(u.name,''),u.email,'Unknown client') AS client_name,
+          u.email AS client_email, invoice.reference AS invoice_reference
+        FROM public.stc_payments p
+        LEFT JOIN public.stc_profiles profile ON profile.user_id=p.client_user_id
+        LEFT JOIN auth."user" u ON u.id=p.client_user_id
+        LEFT JOIN public.stc_invoices invoice ON invoice.id=p.invoice_id
+        ORDER BY p.created_at DESC NULLS LAST LIMIT 500
+      `),
+      authDatabasePool.query(`
+        SELECT COUNT(*)::int AS total,
+          COUNT(*) FILTER (WHERE status='pending_verification')::int AS awaiting_verification,
+          COUNT(*) FILTER (WHERE status='success')::int AS successful,
+          COUNT(*) FILTER (WHERE status='rejected')::int AS rejected,
+          COUNT(*) FILTER (WHERE status='pending')::int AS pending,
+          COALESCE(SUM(amount) FILTER (WHERE status='success'),0)::numeric AS confirmed_amount,
+          COALESCE(SUM(amount) FILTER (WHERE status='pending_verification'),0)::numeric AS awaiting_amount
+        FROM public.stc_payments
+      `)
+    ]);
+    return res.json({items:rows.rows,summary:summary.rows[0]||{}});
+  } catch(error){return sendError(res,error,500);}
+});
 app.get("/api/admin/:resource", requireStaff, async (req, res) => {
   const table = adminTables[req.params.resource];
   if (!table) return res.status(404).json({ error: "Unknown admin resource." });
@@ -2016,14 +2063,8 @@ app.post("/api/admin/payments/:id/verify", requireStaff, async (req, res) => {
   if (error) return sendError(res,error,400);
   if (!data) return res.status(409).json({ error:"Payment was already reviewed." });
   if (decision === "approve" && payment.invoice_id) {
-    const { data: successful } = await db.from("stc_payments").select("amount")
-      .eq("invoice_id",payment.invoice_id).eq("status","success");
-    const paid = (successful || []).reduce((sum,item)=>sum+Number(item.amount||0),0);
-    const { data: invoice } = await db.from("stc_invoices").select("amount,client_user_id")
-      .eq("id",payment.invoice_id).maybeSingle();
-    if (invoice) await db.from("stc_invoices").update({
-      status:paid + 0.005 >= Number(invoice.amount) ? "paid" : "partially_paid"
-    }).eq("id",payment.invoice_id);
+    try { await syncInvoicePaymentStatus(payment.invoice_id,payment.client_user_id); }
+    catch(syncError){ return sendError(res,syncError,500); }
   }
   await db.from("stc_notifications").insert({
     user_id:payment.client_user_id,

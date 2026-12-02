@@ -492,7 +492,7 @@ app.get("/api/student/dashboard", requireUser, async (req, res) => {
     db.from("stc_training_enrollments").select("*").eq("user_id", uid).order("created_at", { ascending: false }),
     db.from("stc_notifications").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(30),
     db.from("stc_certificates").select("*").eq("user_id", uid).eq("status", "issued").order("issued_at", { ascending: false }),
-    db.from("stc_awards").select("id,award_number,award_title,issued_at,status").eq("user_id", uid).eq("status", "issued").order("issued_at", { ascending: false })
+    db.from("stc_awards").select("*").eq("user_id", uid).eq("status", "issued").order("issued_at", { ascending: false })
   ]);
   const error = results.find(item => item.error)?.error;
   if (error) return sendError(res, error, 500);
@@ -502,7 +502,8 @@ app.get("/api/student/dashboard", requireUser, async (req, res) => {
     payment_receipt_url:item.payment_receipt_key?(await db.storage.from("stc-private-files").createSignedUrl(item.payment_receipt_key,600)).data?.signedUrl||null:null,
     certificate_file_url:item.certificate_file_key?(await db.storage.from("stc-private-files").createSignedUrl(item.certificate_file_key,600)).data?.signedUrl||null:null
   })));
-  res.json({ profile: profile || {}, enrollments: results[0].data || [], notifications: results[1].data || [], certificates: studentCertificates, awards: results[3].data || [] });
+  const studentAwards=await Promise.all((results[3].data||[]).map(async item=>({...item,signature_key:undefined,signature_url:item.signature_key?(await db.storage.from("stc-private-files").createSignedUrl(item.signature_key,600)).data?.signedUrl||null:null})));
+  res.json({ profile: profile || {}, enrollments: results[0].data || [], notifications: results[1].data || [], certificates: studentCertificates, awards: studentAwards });
 });
 
 // Client portal

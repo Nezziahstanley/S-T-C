@@ -807,7 +807,7 @@
         }
         if(requestedResource==="payments"){
           const paymentBody=$("#stcResourceRows",root());
-          paymentBody?.addEventListener("click",async event=>{
+          root()?.addEventListener("click",async event=>{
             const detail=event.target.closest("[data-payment-detail-id]");
             if(detail){
               const item=items.find(x=>String(x.id)===detail.dataset.paymentDetailId);if(!item)return;

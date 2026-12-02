@@ -1725,6 +1725,20 @@ app.post("/api/admin/:resource", requireStaff, async (req, res) => {
     portfolio: ["title", "slug", "category", "summary", "details", "url", "featured"]
   }[resource];
   const payload = Object.fromEntries(fields.filter(key => req.body?.[key] !== undefined).map(key => [key, req.body[key]]));
+  if (resource === "portfolio") {
+    payload.title = clean(payload.title);
+    payload.slug = clean(payload.slug || payload.title).toLowerCase().replace(/&/g,"and").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
+    payload.category = clean(payload.category);
+    payload.summary = clean(payload.summary);
+    payload.details = String(payload.details ?? "").trim();
+    payload.url = clean(payload.url);
+    payload.featured = payload.featured === true || payload.featured === "true";
+    if (!payload.title || payload.title.length > 180 || !payload.slug || payload.slug.length > 180 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(payload.slug)) return res.status(400).json({error:"Enter a project title and valid URL slug."});
+    if (payload.category.length > 100 || payload.summary.length > 500 || payload.details.length > 12000) return res.status(400).json({error:"Check the portfolio category, summary and project details lengths."});
+    if (payload.url && !/^https?:\/\//i.test(payload.url)) return res.status(400).json({error:"Project link must begin with http:// or https://."});
+    const duplicate = await db.from("stc_portfolio").select("id").eq("slug",payload.slug).maybeSingle();
+    if (duplicate.data) return res.status(409).json({error:"That portfolio URL slug is already in use."});
+  }
   if (resource === "posts") {
     payload.title = clean(payload.title);
     payload.slug = clean(payload.slug || payload.title).toLowerCase().replace(/&/g,"and").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
@@ -1880,11 +1894,26 @@ app.patch("/api/admin/:resource/:id", requireStaff, async (req, res) => {
     tickets: ["status", "priority"],
     services: ["slug", "name", "summary", "description", "active", "sort_order"],
     posts: ["title", "slug", "excerpt", "body", "status", "published_at"],
-    portfolio: ["title", "category", "summary", "details", "url", "featured"],
+    portfolio: ["title", "slug", "category", "summary", "details", "url", "featured"],
     media: ["title", "description", "category", "is_featured", "is_published"]
   }[resource];
   if (!editable) return res.status(404).json({ error: "Unknown admin resource." });
   const payload = Object.fromEntries(editable.filter(key => req.body?.[key] !== undefined).map(key => [key, req.body[key]]));
+  if (resource === "portfolio") {
+    if (payload.title !== undefined) { payload.title = clean(payload.title); if (!payload.title || payload.title.length > 180) return res.status(400).json({error:"Project title is required and must be 180 characters or fewer."}); }
+    if (payload.slug !== undefined || payload.title !== undefined) {
+      const nextSlug = clean(payload.slug !== undefined ? payload.slug : payload.title).toLowerCase().replace(/&/g,"and").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
+      if (!nextSlug || nextSlug.length > 180 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(nextSlug)) return res.status(400).json({error:"Enter a valid portfolio URL slug."});
+      const duplicate = await db.from("stc_portfolio").select("id").eq("slug",nextSlug).neq("id",Number(req.params.id)).maybeSingle();
+      if (duplicate.data) return res.status(409).json({error:"That portfolio URL slug is already in use."});
+      payload.slug = nextSlug;
+    }
+    if (payload.category !== undefined) { payload.category = clean(payload.category); if (payload.category.length > 100) return res.status(400).json({error:"Portfolio category must be 100 characters or fewer."}); }
+    if (payload.summary !== undefined) { payload.summary = clean(payload.summary); if (payload.summary.length > 500) return res.status(400).json({error:"Portfolio summary must be 500 characters or fewer."}); }
+    if (payload.details !== undefined) { payload.details = String(payload.details ?? "").trim(); if (payload.details.length > 12000) return res.status(400).json({error:"Portfolio details must be 12,000 characters or fewer."}); }
+    if (payload.url !== undefined) { payload.url = clean(payload.url); if (payload.url && !/^https?:\/\//i.test(payload.url)) return res.status(400).json({error:"Project link must begin with http:// or https://."}); }
+    if (payload.featured !== undefined) payload.featured = payload.featured === true || payload.featured === "true";
+  }
   if (resource === "posts") {
     if (payload.title !== undefined) { payload.title = clean(payload.title); if (!payload.title || payload.title.length > 180) return res.status(400).json({error:"Post title is required and must be 180 characters or fewer."}); }
     if (payload.slug !== undefined || payload.title !== undefined) {

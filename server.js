@@ -1725,6 +1725,21 @@ app.post("/api/admin/:resource", requireStaff, async (req, res) => {
     portfolio: ["title", "slug", "category", "summary", "details", "url", "featured"]
   }[resource];
   const payload = Object.fromEntries(fields.filter(key => req.body?.[key] !== undefined).map(key => [key, req.body[key]]));
+  if (resource === "posts") {
+    payload.title = clean(payload.title);
+    payload.slug = clean(payload.slug || payload.title).toLowerCase().replace(/&/g,"and").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
+    payload.excerpt = clean(payload.excerpt);
+    payload.body = String(payload.body ?? "").trim();
+    payload.status = clean(payload.status) || "draft";
+    if (!payload.title || payload.title.length > 180 || !payload.body || payload.body.length > 30000 || payload.slug.length > 180 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(payload.slug)) return res.status(400).json({error:"Enter a title, valid URL slug and article body. Title and slug must be 180 characters or fewer."});
+    if (payload.excerpt.length > 500) return res.status(400).json({error:"The post excerpt must be 500 characters or fewer."});
+    if (!["draft","published","archived"].includes(payload.status)) return res.status(400).json({error:"Choose Draft, Published or Archived."});
+    if (payload.published_at && !Number.isFinite(Date.parse(payload.published_at))) return res.status(400).json({error:"Enter a valid publication date."});
+    const duplicate = await db.from("stc_posts").select("id").eq("slug",payload.slug).maybeSingle();
+    if (duplicate.data) return res.status(409).json({error:"That post URL slug is already in use."});
+    if (payload.status === "published" && !payload.published_at) payload.published_at = new Date().toISOString();
+    if (payload.status !== "published" && !payload.published_at) payload.published_at = null;
+  }
   if (resource === "services") {
     payload.slug = clean(payload.slug).toLowerCase().replace(/[^a-z0-9-]+/g,"-").replace(/^-+|-+$/g,"");
     payload.name = clean(payload.name);
@@ -1864,12 +1879,27 @@ app.patch("/api/admin/:resource/:id", requireStaff, async (req, res) => {
     invoices: ["description", "amount", "currency", "status", "due_date"],
     tickets: ["status", "priority"],
     services: ["slug", "name", "summary", "description", "active", "sort_order"],
-    posts: ["title", "excerpt", "body", "status", "published_at"],
+    posts: ["title", "slug", "excerpt", "body", "status", "published_at"],
     portfolio: ["title", "category", "summary", "details", "url", "featured"],
     media: ["title", "description", "category", "is_featured", "is_published"]
   }[resource];
   if (!editable) return res.status(404).json({ error: "Unknown admin resource." });
   const payload = Object.fromEntries(editable.filter(key => req.body?.[key] !== undefined).map(key => [key, req.body[key]]));
+  if (resource === "posts") {
+    if (payload.title !== undefined) { payload.title = clean(payload.title); if (!payload.title || payload.title.length > 180) return res.status(400).json({error:"Post title is required and must be 180 characters or fewer."}); }
+    if (payload.slug !== undefined || payload.title !== undefined) {
+      const nextSlug = clean(payload.slug !== undefined ? payload.slug : payload.title).toLowerCase().replace(/&/g,"and").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
+      if (!nextSlug || nextSlug.length > 180 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(nextSlug)) return res.status(400).json({error:"Enter a valid post URL slug."});
+      const duplicate = await db.from("stc_posts").select("id").eq("slug",nextSlug).neq("id",Number(req.params.id)).maybeSingle();
+      if (duplicate.data) return res.status(409).json({error:"That post URL slug is already in use."});
+      payload.slug = nextSlug;
+    }
+    if (payload.excerpt !== undefined) { payload.excerpt = clean(payload.excerpt); if (payload.excerpt.length > 500) return res.status(400).json({error:"The post excerpt must be 500 characters or fewer."}); }
+    if (payload.body !== undefined) { payload.body = String(payload.body ?? "").trim(); if (!payload.body || payload.body.length > 30000) return res.status(400).json({error:"Post body is required and must be 30,000 characters or fewer."}); }
+    if (payload.status !== undefined && !["draft","published","archived"].includes(payload.status)) return res.status(400).json({error:"Choose Draft, Published or Archived."});
+    if (payload.published_at !== undefined && payload.published_at !== null && payload.published_at !== "" && !Number.isFinite(Date.parse(payload.published_at))) return res.status(400).json({error:"Enter a valid publication date."});
+    if (payload.status === "published" && !payload.published_at) payload.published_at = new Date().toISOString();
+  }
   if (resource === "services") {
     if (payload.slug !== undefined) {
       payload.slug = clean(payload.slug).toLowerCase().replace(/[^a-z0-9-]+/g,"-").replace(/^-+|-+$/g,"");

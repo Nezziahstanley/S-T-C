@@ -1550,6 +1550,12 @@ app.get("/api/admin/:resource", requireStaff, async (req, res) => {
       return res.json({items:result.rows});
     } catch(error) { return sendError(res,error,500); }
   }
+  if (req.params.resource === "media") {
+    const { data, error } = await db.from("stc_media").select("*").order("created_at",{ascending:false}).limit(100);
+    if (error) return sendError(res,error,500);
+    const items=(data||[]).map(item=>({...item,url:item.storage_key?db.storage.from("stc-media").getPublicUrl(item.storage_key).data.publicUrl:null}));
+    return res.json({items});
+  }
   const { data, error } = await db.from(table).select("*").limit(100);
   if (error) return sendError(res, error, 500);
   res.json({ items: data || [] });
@@ -2025,6 +2031,19 @@ app.delete("/api/admin/:resource/:id", requireStaff, async (req,res,next) => {
   if(!(await staffCan(req,resource,"delete")))return res.status(403).json({error:"Your role does not have delete permission for this section."});
   const id=Number(req.params.id);
   if(!Number.isInteger(id)||id<1)return res.status(400).json({error:"Invalid record ID."});
+  if(resource==="media"){
+    const existing=await db.from("stc_media").select("id,storage_key").eq("id",id).maybeSingle();
+    if(existing.error)return sendError(res,existing.error,400);
+    if(!existing.data)return res.status(404).json({error:"Media record not found."});
+    if(existing.data.storage_key){
+      const removed=await db.storage.from("stc-media").remove([existing.data.storage_key]);
+      if(removed.error)return sendError(res,removed.error,400);
+    }
+    const removedRecord=await db.from("stc_media").delete().eq("id",id).select("id").maybeSingle();
+    if(removedRecord.error)return sendError(res,removedRecord.error,400);
+    await audit(req.user,"delete","media",id,{storage_removed:Boolean(existing.data.storage_key)});
+    return res.json({message:"Media file and record deleted."});
+  }
   const {data,error}=await db.from(table).delete().eq("id",id).select("id").maybeSingle();
   if(error)return sendError(res,error,400);
   if(!data)return res.status(404).json({error:"Record not found."});
@@ -2050,8 +2069,9 @@ app.post("/api/admin/media/upload", requireStaff, async (req, res) => {
   const filename = clean(req.body?.filename);
   const contentType = clean(req.body?.content_type);
   const base64 = clean(req.body?.base64);
-  if (!title || !filename || !base64 || !/^image\/(jpeg|png|webp|gif)$/.test(contentType)) {
-    return res.status(400).json({ error: "Upload a JPG, PNG, WEBP or GIF image with a title." });
+  const description = clean(req.body?.description);
+  if (!title || title.length > 160 || !filename || filename.length > 255 || !base64 || !/^image\/(jpeg|png|webp|gif)$/.test(contentType) || category.length > 100 || description.length > 1200) {
+    return res.status(400).json({ error: "Enter a title and category, a valid image, and a description within the allowed lengths." });
   }
   const bytes = Buffer.from(base64.replace(/^data:[^;]+;base64,/, ""), "base64");
   if (!bytes.length || bytes.length > 8 * 1024 * 1024) return res.status(400).json({ error: "Image must be smaller than 8 MB." });
@@ -2060,11 +2080,12 @@ app.post("/api/admin/media/upload", requireStaff, async (req, res) => {
   const { error: uploadError } = await db.storage.from("stc-media").upload(key, bytes, { contentType, upsert: false });
   if (uploadError) return sendError(res, uploadError, 400);
   const { data, error } = await db.from("stc_media").insert({
-    title, description: clean(req.body?.description), category, media_type: "image",
+    title, description, category, media_type: "image",
     storage_key: key, content_type: contentType,
-    is_featured: Boolean(req.body?.is_featured), is_published: true
+    is_featured: req.body?.is_featured === true || req.body?.is_featured === "true",
+    is_published: req.body?.is_published === undefined ? true : req.body?.is_published === true || req.body?.is_published === "true"
   }).select("*").single();
-  if (error) return sendError(res, error, 500);
+  if (error) { await db.storage.from("stc-media").remove([key]); return sendError(res, error, 500); }
   await audit(req.user, "upload", "media", data.id, { filename });
   res.status(201).json({
     item: { ...data, url: db.storage.from("stc-media").getPublicUrl(key).data.publicUrl }

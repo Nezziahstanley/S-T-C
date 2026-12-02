@@ -1388,7 +1388,7 @@ app.get("/api/admin/payments", requireStaff, async (req,res) => {
           COUNT(*) FILTER (WHERE status='success')::int AS successful,
           COUNT(*) FILTER (WHERE status='rejected')::int AS rejected,
           COUNT(*) FILTER (WHERE status='pending')::int AS pending,
-          COALESCE(SUM(amount) FILTER (WHERE status='success'),0)::numeric AS confirmed_amount,
+          COALESCE(SUM(amount) FILTER (WHERE status='success' AND currency='NGN'),0)::numeric AS confirmed_ngn,
           COALESCE(SUM(amount) FILTER (WHERE status='pending_verification'),0)::numeric AS awaiting_amount
         FROM public.stc_payments
       `)

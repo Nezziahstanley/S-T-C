@@ -1353,14 +1353,14 @@ app.get("/api/admin/:resource", requireStaff, async (req, res) => {
     try {
       const tableName = req.params.resource === "projects" ? "stc_projects" : "stc_quotes";
       const result = await authDatabasePool.query(`
-        SELECT record.*,
+        SELECT r.*,
           COALESCE(NULLIF(profile.full_name,''), NULLIF(u.name,''), u.email, 'Unlinked client') AS client_name,
           u.email AS client_email,
           ${req.params.resource === "quotes" ? "enquiry.subject AS enquiry_subject, enquiry.service AS enquiry_service" : "NULL::text AS enquiry_subject, NULL::text AS enquiry_service"}
-        FROM public.${tableName} record
-        LEFT JOIN public.stc_profiles profile ON profile.user_id = record.client_user_id
-        LEFT JOIN auth."user" u ON u.id = record.client_user_id
-        ${req.params.resource === "quotes" ? "LEFT JOIN public.stc_enquiries enquiry ON enquiry.id = record.enquiry_id" : ""}
+        FROM public.${tableName} r
+        LEFT JOIN public.stc_profiles profile ON profile.user_id = r.client_user_id
+        LEFT JOIN auth."user" u ON u.id = r.client_user_id
+        ${req.params.resource === "quotes" ? "LEFT JOIN public.stc_enquiries enquiry ON enquiry.id = r.enquiry_id" : ""}
         ORDER BY record.created_at DESC NULLS LAST
         LIMIT 100
       `);

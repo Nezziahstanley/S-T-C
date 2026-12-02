@@ -858,7 +858,7 @@ app.post("/api/admin/certificates", requireStaff, async (req,res) => {
   const project_id=req.body?.project_id?Number(req.body.project_id):null;
   if(!user_id||!programme||programme.length>180||certificate_title.length>160) return res.status(400).json({error:"Select the recipient and enter the course or service."});
   let recipient_name=clean(req.body?.recipient_name);
-  if(!recipient_name){const {data:p}=await db.from("stc_profiles").select("full_name").eq("user_id",user_id).maybeSingle();recipient_name=p?.full_name||"";}
+  if(!recipient_name){const {data:p}=await db.from("stc_profiles").select("full_name,account_type").eq("user_id",user_id).maybeSingle();recipient_name=p?.full_name||"";}
   if(!recipient_name)return res.status(400).json({error:"Recipient profile name is missing."});
   if(certificate_type==="course"){
     if(!enrollment_id)return res.status(400).json({error:"Select a completed course enrolment before issuing its certificate."});
@@ -949,14 +949,14 @@ app.post("/api/admin/external-certificates/:id/confirm-payment", requireStaff, a
 });
 app.post("/api/admin/awards", requireStaff, async (req,res) => {
   if(req.staffRole!=="super_admin")return res.status(403).json({error:"Only the CEO administrator can issue official awards."});
-  const user_id=clean(req.body?.user_id), award_title=clean(req.body?.award_title), award_type=clean(req.body?.award_type)||"Achievement", description=clean(req.body?.description);
-  if(!user_id||!award_title||award_title.length>180||award_type.length>100)return res.status(400).json({error:"Select a recipient and enter an award title."});
+  const user_id=clean(req.body?.user_id), award_title=clean(req.body?.award_title), award_type=clean(req.body?.award_type)||"Achievement", description=clean(req.body?.description), award_level=clean(req.body?.award_level)||"Standard", award_scope=clean(req.body?.award_scope)||"Individual", award_period=clean(req.body?.award_period), achievement_date=clean(req.body?.achievement_date), recipient_role=clean(req.body?.recipient_role), award_year=Number(req.body?.award_year)||new Date().getFullYear(), award_criteria=clean(req.body?.award_criteria);
+  if(!user_id||!award_title||award_title.length>180||award_type.length>100||description.length>2000||award_level.length>60||award_scope.length>60||award_period.length>100||recipient_role.length>80||award_criteria.length>1500||!Number.isInteger(award_year)||award_year<2020||award_year>2100)return res.status(400).json({error:"Check the recipient, award details and award year."}); if(achievement_date&&!/^\d{4}-\d{2}-\d{2}$/.test(achievement_date))return res.status(400).json({error:"Achievement date must be YYYY-MM-DD."});
   const {data:p}=await db.from("stc_profiles").select("full_name").eq("user_id",user_id).maybeSingle();
   const {data:sig}=await db.from("stc_brand_signatures").select("signer_name,signer_title,signature_key").eq("id",1).maybeSingle();
   if(!p?.full_name)return res.status(400).json({error:"Recipient profile name is missing."});
   if(!sig?.signature_key)return res.status(409).json({error:"Save the CEO electronic signature first."});
   const award_number="STC-AWD-"+new Date().getFullYear()+"-"+crypto.randomUUID().replace(/-/g,"").slice(0,10).toUpperCase();
-  const {data,error}=await db.from("stc_awards").insert({user_id,recipient_name:p.full_name,award_title,award_type,description,award_number,signer_name:sig?.signer_name||null,signer_title:sig?.signer_title||null,signature_key:sig?.signature_key||null,created_by:req.user.id,status:"issued",issued_at:new Date().toISOString()}).select("*").single();
+  const {data,error}=await db.from("stc_awards").insert({user_id,recipient_name:p.full_name,award_title,award_type,description,award_level,award_scope,award_period,achievement_date:achievement_date||null,recipient_role,award_year,award_criteria,award_number,signer_name:sig?.signer_name||null,signer_title:sig?.signer_title||null,signature_key:sig?.signature_key||null,created_by:req.user.id,status:"issued",issued_at:new Date().toISOString()}).select("*").single();
   if(error)return sendError(res,error,400);
   await db.from("stc_notifications").insert({user_id,title:"You have received an STC award",body:"Congratulations! "+award_title+" has been added to your STC credentials."});
   await audit(req.user,"issue_award","awards",data.id,{award_number});
@@ -1593,7 +1593,7 @@ app.patch("/api/admin/:resource/:id", requireStaff, async (req, res) => {
   }
   if (!(await staffCan(req, resource, "update"))) return res.status(403).json({ error: "Your staff role cannot edit this section." });
   const editable = {
-    certificates: ["certificate_title","programme","grade","description","status"], awards: ["status"], enrollments: ["course_name","mode","institution","department","study_level","placement_duration","start_date","supervisor","status"], enquiries: ["status"], projects: ["title", "description", "service", "status", "progress", "start_date", "due_date"],
+    certificates: ["certificate_title","programme","grade","description","status"], awards: ["status","award_title","award_type","description","award_level","award_scope","award_period","achievement_date","recipient_role","award_year","award_criteria"], enrollments: ["course_name","mode","institution","department","study_level","placement_duration","start_date","supervisor","status"], enquiries: ["status"], projects: ["title", "description", "service", "status", "progress", "start_date", "due_date"],
     quotes: ["title", "description", "amount", "currency", "status", "valid_until"],
     invoices: ["description", "amount", "currency", "status", "due_date"],
     tickets: ["status", "priority"],
@@ -1977,6 +1977,13 @@ ensureStaffPermissionSchema().then(async () => {
   await authDatabasePool.query("ALTER TABLE public.stc_certificates ADD COLUMN IF NOT EXISTS payment_verified_at TIMESTAMPTZ");
   await authDatabasePool.query("ALTER TABLE public.stc_certificates ADD COLUMN IF NOT EXISTS payment_receipt_key TEXT");
   await authDatabasePool.query("ALTER TABLE public.stc_certificates ADD COLUMN IF NOT EXISTS payment_receipt_name TEXT");
+  await authDatabasePool.query("ALTER TABLE public.stc_awards ADD COLUMN IF NOT EXISTS award_level TEXT NOT NULL DEFAULT 'Standard'");
+  await authDatabasePool.query("ALTER TABLE public.stc_awards ADD COLUMN IF NOT EXISTS award_scope TEXT NOT NULL DEFAULT 'Individual'");
+  await authDatabasePool.query("ALTER TABLE public.stc_awards ADD COLUMN IF NOT EXISTS award_period TEXT");
+  await authDatabasePool.query("ALTER TABLE public.stc_awards ADD COLUMN IF NOT EXISTS achievement_date DATE");
+  await authDatabasePool.query("ALTER TABLE public.stc_awards ADD COLUMN IF NOT EXISTS recipient_role TEXT");
+  await authDatabasePool.query("ALTER TABLE public.stc_awards ADD COLUMN IF NOT EXISTS award_year INTEGER NOT NULL DEFAULT EXTRACT(YEAR FROM NOW())::INTEGER");
+  await authDatabasePool.query("ALTER TABLE public.stc_awards ADD COLUMN IF NOT EXISTS award_criteria TEXT");
 
   app.listen(PORT, () => console.log("Stanley Tech Connect platform listening on " + PORT));
 }).catch(error => {

@@ -625,3 +625,18 @@
 .stc-payment-detail-list dd{margin:0;font-weight:600;overflow-wrap:anywhere}
 #stcPaymentExport{white-space:nowrap}
 @media(max-width:800px){.stc-payment-analytics{grid-template-columns:1fr}.stc-payment-detail-list{grid-template-columns:1fr}}
+
+
+/* STC media library workspace */
+.stc-media-upload-panel{margin:0 0 1.25rem}
+.stc-media-upload-form{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(220px,.8fr);gap:1.1rem;align-items:start}
+.stc-media-upload-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem}
+.stc-media-upload-fields .stc-media-description-field{grid-column:1/-1}
+.stc-media-upload-preview{min-height:190px;border:1px dashed var(--stc-border,#cbd5e1);border-radius:16px;background:rgba(148,163,184,.07);display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--stc-muted,#64748b);padding:12px;text-align:center}
+.stc-media-upload-preview img{display:block;max-width:100%;max-height:260px;object-fit:contain;border-radius:10px}
+.stc-media-upload-options{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:1rem;color:var(--stc-muted,#64748b);font-size:.9rem}
+.stc-media-upload-options label{display:inline-flex;align-items:center;gap:.45rem}
+.stc-media-upload-actions{grid-column:1/-1;display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+.stc-media-thumb-link{display:inline-flex;width:76px;height:58px;border-radius:9px;overflow:hidden;background:rgba(148,163,184,.12);align-items:center;justify-content:center}
+.stc-media-thumb{width:100%;height:100%;object-fit:cover}
+@media(max-width:760px){.stc-media-upload-form{grid-template-columns:1fr}.stc-media-upload-fields{grid-template-columns:1fr}.stc-media-upload-fields .stc-media-description-field{grid-column:auto}.stc-media-upload-preview{min-height:150px}}

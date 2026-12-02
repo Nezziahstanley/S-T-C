@@ -572,7 +572,8 @@ app.get("/api/student/dashboard", requireUser, async (req, res) => {
     certificate_file_url:item.certificate_file_key?(await db.storage.from("stc-private-files").createSignedUrl(item.certificate_file_key,600)).data?.signedUrl||null:null
   })));
   const studentAwards=await Promise.all((results[3].data||[]).map(async item=>({...item,signature_key:undefined,signature_url:item.signature_key?(await db.storage.from("stc-private-files").createSignedUrl(item.signature_key,600)).data?.signedUrl||null:null})));
-  res.json({ profile: profile || {}, enrollments: results[0].data || [], notifications: results[1].data || [], certificates: studentCertificates, awards: studentAwards });
+  const studentProfile=profile?{...profile,avatar_url:profile.avatar_key?db.storage.from("stc-media").getPublicUrl(profile.avatar_key).data.publicUrl:null}: {};
+  res.json({ profile: studentProfile, enrollments: results[0].data || [], notifications: results[1].data || [], certificates: studentCertificates, awards: studentAwards });
 });
 
 // Client portal

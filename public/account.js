@@ -1010,8 +1010,28 @@
       let content = "";
       if (role === "student") {
         const data = await request("/api/student/dashboard");
-        workspaceCertificates=data.certificates||[];workspaceAwards=data.awards||[];
-        content = '<div class="stc-dash-welcome"><div><span class="stc-auth-kicker">STUDENT WORKSPACE</span><h2>Welcome, '+esc(name)+'</h2><p>'+esc(data.profile?.institution || "Your learning journey with STC starts here.")+'</p></div><span class="stc-dash-role">STUDENT</span></div><div class="stc-dash-metrics">'+metric("Training applications",data.enrollments.length)+metric("Certificates",data.certificates.length)+metric("Awards",data.awards.length)+metric("Notifications",data.notifications.length)+'</div><div class="stc-dash-grid">'+simpleTable("My training applications",data.enrollments,["course_name","mode","status","created_at"])+certificateWorkspaceCards(workspaceCertificates)+awardWorkspaceCards(data.awards)+awardWorkspaceCards(data.awards)+simpleTable("Recent notifications",data.notifications,["title","message","created_at"])+'</div>';
+        const enrollments = data.enrollments || [];
+        const certificates = data.certificates || [];
+        const awards = data.awards || [];
+        const notifications = data.notifications || [];
+        workspaceCertificates = certificates;
+        workspaceAwards = awards;
+        const statusCounts = enrollments.reduce((counts, item) => {
+          const status = String(item.status || "pending").toLowerCase().replaceAll("_", " ");
+          counts[status] = (counts[status] || 0) + 1;
+          return counts;
+        }, {});
+        const completedCount = enrollments.filter(item => /completed|certified/.test(String(item.status || "").toLowerCase())).length;
+        const completionRate = enrollments.length ? Math.round(completedCount / enrollments.length * 100) : 0;
+        const statusRows = Object.entries(statusCounts).slice(0, 5).map(([label, count]) => {
+          const width = enrollments.length ? Math.round(count / enrollments.length * 100) : 0;
+          return '<div class="stc-student-status-row"><div><span>'+esc(label.replace(/\\b\\w/g, char => char.toUpperCase()))+'</span><strong>'+count+'</strong></div><div class="stc-student-status-track"><i style="width:'+width+'%"></i></div></div>';
+        }).join("");
+        const profile = data.profile || {};
+        const profileSummary = '<section class="stc-dash-panel stc-student-profile-summary"><div class="stc-student-profile-avatar">'+(profile.avatar_key ? '<img src="'+esc(profile.avatar_url || "")+'" alt="Student profile photo">' : '<span>'+esc((profile.full_name || name).split(/\\s+/).map(part=>part[0]).slice(0,2).join("").toUpperCase())+'</span>')+'</div><div class="stc-student-profile-copy"><span class="stc-admin-eyebrow">STUDENT PROFILE</span><h3>'+esc(profile.full_name || name)+'</h3><p>'+esc(profile.student_number || "Student number not assigned")+'</p><small>'+esc([profile.department,profile.study_level].filter(Boolean).join(" · ") || "Add your academic details to complete your profile")+'</small></div><span class="stc-student-institution">'+esc(profile.institution || "Institution not added")+'</span></section>';
+        const progressPanel = '<section class="stc-dash-panel stc-student-progress"><div class="stc-admin-panel-heading"><div><span class="stc-admin-eyebrow">LEARNING ACTIVITY</span><h3>Training progress</h3></div><strong>'+completionRate+'%</strong></div><div class="stc-student-progress-track"><i style="width:'+completionRate+'%"></i></div><p>'+completedCount+' of '+enrollments.length+' training applications marked completed</p>'+(statusRows || '<p class="stc-dash-empty">Your training status breakdown will appear here after you apply for a programme.</p>')+'</section>';
+        const quickLinks = '<section class="stc-student-quick-links"><a href="#page/training"><span>Explore programmes</span><strong>Find STC training opportunities <b>→</b></strong></a><a href="#page/contact"><span>Need assistance?</span><strong>Contact the STC team <b>→</b></strong></a></section>';
+        content = '<div class="stc-dash-welcome"><div><span class="stc-auth-kicker">STUDENT WORKSPACE</span><h2>Welcome, '+esc(name)+'</h2><p>'+esc(profile.institution || "Your learning journey with STC starts here.")+'</p></div><span class="stc-dash-role">STUDENT</span></div><div class="stc-dash-metrics">'+metric("Training applications",enrollments.length)+metric("Certificates",certificates.length)+metric("Awards",awards.length)+metric("Notifications",notifications.length)+'</div>'+profileSummary+quickLinks+'<div class="stc-student-overview-grid">'+progressPanel+'<section class="stc-dash-panel stc-student-recent"><div class="stc-admin-panel-heading"><div><span class="stc-admin-eyebrow">YOUR RECORDS</span><h3>Recent training applications</h3></div></div>'+simpleTable("Training applications",enrollments,["course_name","mode","status","created_at"])+'</section></div><div class="stc-dash-grid">'+certificateWorkspaceCards(certificates)+awardWorkspaceCards(awards)+simpleTable("Recent notifications",notifications,["title","message","created_at"])+'</div>';
       } else if (role === "client") {
         const data = await request("/api/client/dashboard");
         workspaceCertificates=data.certificates||[];

@@ -1725,6 +1725,18 @@ app.post("/api/admin/:resource", requireStaff, async (req, res) => {
     portfolio: ["title", "slug", "category", "summary", "details", "url", "featured"]
   }[resource];
   const payload = Object.fromEntries(fields.filter(key => req.body?.[key] !== undefined).map(key => [key, req.body[key]]));
+  if (resource === "services") {
+    payload.slug = clean(payload.slug).toLowerCase().replace(/[^a-z0-9-]+/g,"-").replace(/^-+|-+$/g,"");
+    payload.name = clean(payload.name);
+    payload.summary = clean(payload.summary);
+    payload.description = clean(payload.description);
+    payload.active = payload.active === undefined ? true : payload.active === true || payload.active === "true";
+    payload.sort_order = payload.sort_order === undefined || payload.sort_order === "" ? 0 : Number(payload.sort_order);
+    if (!payload.name || payload.name.length > 120 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(payload.slug) || payload.slug.length > 140) return res.status(400).json({error:"Enter a service name and a valid URL slug (letters, numbers and hyphens)."});
+    if (payload.summary.length > 300 || payload.description.length > 12000 || !Number.isInteger(payload.sort_order) || payload.sort_order < 0 || payload.sort_order > 10000) return res.status(400).json({error:"Check the service summary, description and display order."});
+    const duplicate = await db.from("stc_services").select("id").eq("slug",payload.slug).maybeSingle();
+    if (duplicate.data) return res.status(409).json({error:"That service URL slug is already in use."});
+  }
   if (resource === "invoices") {
     payload.reference = clean(payload.reference) || ("STC-INV-" + new Date().getFullYear() + "-" + crypto.randomUUID().slice(0,8).toUpperCase());
     payload.currency = clean(payload.currency) || "NGN";
@@ -1851,13 +1863,26 @@ app.patch("/api/admin/:resource/:id", requireStaff, async (req, res) => {
     quotes: ["title", "description", "scope_of_work", "amount", "subtotal", "discount_amount", "tax_rate", "tax_amount", "currency", "payment_terms", "terms_conditions", "status", "valid_until"],
     invoices: ["description", "amount", "currency", "status", "due_date"],
     tickets: ["status", "priority"],
-    services: ["name", "summary", "description", "active", "sort_order"],
+    services: ["slug", "name", "summary", "description", "active", "sort_order"],
     posts: ["title", "excerpt", "body", "status", "published_at"],
     portfolio: ["title", "category", "summary", "details", "url", "featured"],
     media: ["title", "description", "category", "is_featured", "is_published"]
   }[resource];
   if (!editable) return res.status(404).json({ error: "Unknown admin resource." });
   const payload = Object.fromEntries(editable.filter(key => req.body?.[key] !== undefined).map(key => [key, req.body[key]]));
+  if (resource === "services") {
+    if (payload.slug !== undefined) {
+      payload.slug = clean(payload.slug).toLowerCase().replace(/[^a-z0-9-]+/g,"-").replace(/^-+|-+$/g,"");
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(payload.slug) || payload.slug.length > 140) return res.status(400).json({error:"Enter a valid URL slug using letters, numbers and hyphens."});
+      const duplicate = await db.from("stc_services").select("id").eq("slug",payload.slug).neq("id",Number(req.params.id)).maybeSingle();
+      if (duplicate.data) return res.status(409).json({error:"That service URL slug is already in use."});
+    }
+    if (payload.name !== undefined) { payload.name = clean(payload.name); if (!payload.name || payload.name.length > 120) return res.status(400).json({error:"Enter a valid service name."}); }
+    if (payload.summary !== undefined) { payload.summary = clean(payload.summary); if (payload.summary.length > 300) return res.status(400).json({error:"Service summary must be 300 characters or fewer."}); }
+    if (payload.description !== undefined) { payload.description = clean(payload.description); if (payload.description.length > 12000) return res.status(400).json({error:"Service description is too long."}); }
+    if (payload.active !== undefined) payload.active = payload.active === true || payload.active === "true";
+    if (payload.sort_order !== undefined) { payload.sort_order = Number(payload.sort_order); if (!Number.isInteger(payload.sort_order) || payload.sort_order < 0 || payload.sort_order > 10000) return res.status(400).json({error:"Display order must be a whole number from 0 to 10000."}); }
+  }
   if (resource === "invoices") {
     if (payload.amount !== undefined && (!Number.isFinite(Number(payload.amount)) || Number(payload.amount) <= 0)) return res.status(400).json({error:"Invoice amount must be greater than zero."});
     if (payload.amount !== undefined) payload.amount = Number(payload.amount);

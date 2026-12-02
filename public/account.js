@@ -289,7 +289,7 @@
 
   const adminEditableFields = {
     staff:["role","is_active"], profiles:["full_name","phone","company","account_type","institution","department","study_level","student_number"], clients:["full_name","phone","company"], students:["full_name","phone","institution","department","study_level","student_number"], enquiries:["name","email","phone","service","subject","message","status"],
-    projects:["title","description","service","status","progress","start_date","due_date"],
+    projects:["title","description","service","status","progress","start_date","due_date","priority","budget_amount","currency","project_manager","assigned_team","deliverables","internal_notes"],
     quotes:["title","description","amount","currency","status","valid_until"],
     invoices:["description","amount","currency","status","due_date"],
     tickets:["status","priority"], services:["name","summary","description","active","sort_order"],
@@ -335,8 +335,8 @@
     const dropdown=resourceSelectField(key,value,false,resource);if(dropdown)return dropdown;
     if(key==="role") return '<label class="stc-field">'+label+'<select name="role">'+staffRoleDefinitions.map(r=>'<option value="'+esc(r.role_key)+'" '+(value===r.role_key?"selected":"")+ '>'+esc(r.label)+'</option>').join("")+'</select></label>';
     if(typeof value==="boolean") return '<label class="stc-field stc-admin-edit-check"><input type="checkbox" name="'+esc(key)+'" '+(value?'checked':'')+'> '+label+'</label>';
-    const long=["description","summary","excerpt","body","details"].includes(key);
-    const type=["amount","progress","sort_order"].includes(key)?"number":"text";
+    const long=["description","summary","excerpt","body","details","deliverables","internal_notes"].includes(key);
+    const type=["amount","progress","sort_order","budget_amount"].includes(key)?"number":["start_date","due_date"].includes(key)?"date":"text";
     const input=long?'<textarea name="'+esc(key)+'" rows="3">'+esc(value??"")+'</textarea>':'<input name="'+esc(key)+'" type="'+type+'" value="'+esc(value??"")+'" '+(type==="number"?'step="any"':'')+'>';
     return '<label class="stc-field">'+label+input+'</label>';
   }
@@ -361,7 +361,7 @@
       });
       page=0;renderRows();
     };
-    const keys=resource==="certificates"?["certificate_number","recipient_name","recipient_email","recipient_organisation","certificate_title","programme","certificate_type","payment_amount","payment_currency","payment_status","status","issued_at"]:resource==="enquiries"?["name","email","phone","service","subject","status","created_at"]:resource==="clients"?["full_name","email","company","phone","project_count","invoice_count"]:resource==="staff"?["full_name","phone","department","role","is_active","user_id"]:resource==="profiles"?["full_name","email","account_type","phone","institution","department","student_number","account_status"]:resource==="students"?["full_name","email","student_number","institution","department","study_level","training_count"]:resource==="enrollments"?["student_name","email","course_name","mode","start_date","status","created_at"]:Object.keys(items[0]||{}).filter(k=>!["raw","content"].includes(k));
+    const keys=resource==="certificates"?["certificate_number","recipient_name","recipient_email","recipient_organisation","certificate_title","programme","certificate_type","payment_amount","payment_currency","payment_status","status","issued_at"]:resource==="enquiries"?["name","email","phone","service","subject","status","created_at"]:resource==="clients"?["full_name","email","company","phone","project_count","invoice_count"]:resource==="staff"?["full_name","phone","department","role","is_active","user_id"]:resource==="profiles"?["full_name","email","account_type","phone","institution","department","student_number","account_status"]:resource==="students"?["full_name","email","student_number","institution","department","study_level","training_count"]:resource==="enrollments"?["student_name","email","course_name","mode","start_date","status","created_at"]:resource==="projects"?["project_reference","title","client_name","service","status","progress","priority","due_date"]:Object.keys(items[0]||{}).filter(k=>!["raw","content"].includes(k));
     const renderRows=()=>{
       const start=page*pageSize, visible=filtered.slice(start,start+pageSize);
       body.innerHTML=visible.length?visible.map(item=>{
@@ -512,7 +512,7 @@
 
   const adminCreateFields = {
     enquiries:{fields:["name","email","phone","service","subject","message"],required:["name","email","service","message"],defaults:{}},
-    projects:{fields:["client_user_id","title","description","service","status","progress","start_date","due_date"],required:["client_user_id","title"],defaults:{status:"pending",progress:0}},
+    projects:{fields:["client_user_id","title","description","service","status","progress","priority","start_date","due_date","budget_amount","currency","project_manager","assigned_team","deliverables","internal_notes"],required:["client_user_id","title"],defaults:{status:"pending",progress:0,priority:"normal",currency:"NGN"}},
     quotes:{fields:["client_user_id","enquiry_id","reference","title","description","amount","currency","status","valid_until"],required:["client_user_id","reference","title","amount","currency"],defaults:{currency:"NGN",status:"draft"}},
     invoices:{fields:["client_user_id","project_id","quote_id","reference","description","amount","currency","status","due_date"],required:["client_user_id","reference","description","amount","currency"],defaults:{currency:"NGN",status:"pending"}},
     tickets:{fields:["client_user_id","subject","message","status","priority"],required:["client_user_id","subject","message"],defaults:{status:"open",priority:"normal"}},
@@ -525,6 +525,7 @@
     const label=esc(key.replaceAll("_"," "));
     const dropdown=resourceSelectField(key,defaults[key],required.includes(key),resource);if(dropdown)return dropdown;
     if(key==="user_id"&&defaults.studentPicker) return '<label class="stc-field">Student<select name="user_id" id="stcEnrollmentStudent" required><option value="">Loading students…</option></select></label>';
+    if(key==="client_user_id"&&resource==="projects") return '<label class="stc-field">Client account<select name="client_user_id" id="stcProjectClient" required><option value="">Loading clients…</option></select></label>';
     if(typeof defaults[key]==="boolean") return '<label class="stc-field stc-admin-edit-check"><input type="checkbox" name="'+esc(key)+'" '+(defaults[key]?'checked':'')+'> '+label+'</label>';
     const long=["description","summary","excerpt","body","details","message"].includes(key);
     const type=["amount","progress","sort_order","enquiry_id","project_id","quote_id"].includes(key)?"number":["start_date","due_date","valid_until","published_at"].includes(key)?"date":"text";
@@ -546,6 +547,7 @@
       modal.innerHTML='<div class="stc-admin-edit-card"><div class="stc-admin-panel-heading"><h3>Add '+esc(resourceNames[resource]||resource)+'</h3><button type="button" id="stcAdminCreateClose" aria-label="Close">×</button></div><form id="stcAdminCreateForm">'+modePicker+accountPicker+credentials+fields+'<div class="stc-admin-edit-actions"><button type="button" class="stc-admin-edit-cancel" id="stcAdminCreateCancel">Cancel</button><button type="submit" class="stc-auth-submit">Create record</button></div><p id="stcAdminCreateStatus" class="stc-account-status" aria-live="polite"></p></form></div>';
       modal.classList.remove("hidden");
       if(resource==="enrollments"){const select=$("#stcEnrollmentStudent",modal);request("/api/admin/enrollments/students").then(data=>{const students=data.items||[];select.innerHTML='<option value="">Choose a student</option>'+students.map(x=>'<option value="'+esc(x.user_id)+'">'+esc(x.full_name||x.email||"Student")+(x.student_number?" - "+esc(x.student_number):"")+(x.email?" / "+esc(x.email):"")+"</option>").join("");if(!students.length)select.innerHTML='<option value="">No student profiles found</option>';}).catch(error=>{select.innerHTML='<option value="">Could not load students</option>';window.alert(error.message);});}
+      if(resource==="projects"){const select=$("#stcProjectClient",modal);request("/api/admin/clients").then(data=>{const clients=data.items||[];select.innerHTML='<option value="">Choose a client</option>'+clients.filter(x=>x.user_id).map(x=>'<option value="'+esc(x.user_id)+'">'+esc(x.full_name||x.email||"Client")+(x.company?" · "+esc(x.company):"")+(x.email?" / "+esc(x.email):"")+"</option>").join("");if(!clients.some(x=>x.user_id))select.innerHTML='<option value="">No linked client accounts found</option>';}).catch(error=>{select.innerHTML='<option value="">Could not load clients</option>';window.alert(error.message);});}
       const close=()=>modal.classList.add("hidden");
       $("#stcAdminCreateClose",modal).onclick=close;$("#stcAdminCreateCancel",modal).onclick=close;
       const modeSelect=$("#stcPersonMode",modal);

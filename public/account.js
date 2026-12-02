@@ -337,7 +337,7 @@
     if(typeof value==="boolean") return '<label class="stc-field stc-admin-edit-check"><input type="checkbox" name="'+esc(key)+'" '+(value?'checked':'')+'> '+label+'</label>';
     const long=["description","summary","excerpt","body","details","deliverables","internal_notes","scope_of_work","payment_terms","terms_conditions"].includes(key);
     const type=["amount","progress","sort_order","budget_amount","subtotal","discount_amount","tax_rate","tax_amount"].includes(key)?"number":["start_date","due_date","valid_until"].includes(key)?"date":"text";
-    const input=long?'<textarea name="'+esc(key)+'" rows="3">'+esc(value??"")+'</textarea>':'<input name="'+esc(key)+'" type="'+type+'" value="'+esc(value??"")+'" '+(type==="number"?'step="any"':'')+'>';
+    const displayValue=key==="published_at"&&value?String(value).slice(0,10):(value??"");const rows=key==="body"?12:key==="excerpt"?4:3;const input=long?'<textarea name="'+esc(key)+'" rows="'+rows+'">'+esc(displayValue)+'</textarea>':'<input name="'+esc(key)+'" type="'+type+'" value="'+esc(displayValue)+'" '+(type==="number"?'step="any"':'')+'>';
     return '<label class="stc-field">'+label+input+'</label>';
   }
   function bindAdminResource(items,resource) {
@@ -550,7 +550,7 @@
     const long=["description","summary","excerpt","body","details","message","deliverables","internal_notes","scope_of_work","payment_terms","terms_conditions"].includes(key);
     const type=["amount","progress","sort_order","enquiry_id","project_id","quote_id","budget_amount","subtotal","discount_amount","tax_rate","tax_amount"].includes(key)?"number":["start_date","due_date","valid_until","published_at"].includes(key)?"date":"text";
     const value=defaults[key]??"";
-    const control=long?'<textarea name="'+esc(key)+'" rows="3" '+(required.includes(key)?"required":"")+'></textarea>':'<input name="'+esc(key)+'" type="'+type+'" value="'+esc(value)+'" '+(required.includes(key)?"required":"")+' '+(type==="number"?'step="any"':'')+'>';
+    const rows=key==="body"?12:key==="excerpt"?4:3;const control=long?'<textarea name="'+esc(key)+'" rows="'+rows+'" '+(required.includes(key)?"required":"")+'></textarea>':'<input name="'+esc(key)+'" type="'+type+'" value="'+esc(value)+'" '+(required.includes(key)?"required":"")+' '+(type==="number"?'step="any"':'')+'>';
     return '<label class="stc-field">'+label+control+'</label>';
   }
   function bindAdminCreate(resource) {

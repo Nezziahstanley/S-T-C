@@ -1498,7 +1498,7 @@ app.post("/api/admin/:resource", requireStaff, async (req, res) => {
   if (!(await staffCan(req, resource, "create"))) return res.status(403).json({ error: "Your staff role cannot create records in this section." });
   const fields = {
     enquiries: ["name", "email", "phone", "service", "subject", "message"],
-    projects: ["client_user_id", "title", "description", "service", "status", "progress", "start_date", "due_date"],
+    projects: ["client_user_id", "title", "description", "service", "status", "progress", "start_date", "due_date", "priority", "budget_amount", "currency", "project_manager", "assigned_team", "deliverables", "internal_notes"],
     quotes: ["client_user_id", "enquiry_id", "reference", "title", "description", "amount", "currency", "status", "valid_until"],
     invoices: ["client_user_id", "project_id", "quote_id", "reference", "description", "amount", "currency", "status", "due_date"],
     tickets: ["client_user_id", "subject", "message", "status", "priority"],
@@ -1507,6 +1507,16 @@ app.post("/api/admin/:resource", requireStaff, async (req, res) => {
     portfolio: ["title", "slug", "category", "summary", "details", "url", "featured"]
   }[resource];
   const payload = Object.fromEntries(fields.filter(key => req.body?.[key] !== undefined).map(key => [key, req.body[key]]));
+  if (resource === "projects") {
+    payload.project_reference = "STC-PRJ-" + new Date().getFullYear() + "-" + crypto.randomUUID().slice(0,8).toUpperCase();
+    payload.priority = clean(payload.priority) || "normal";
+    payload.currency = clean(payload.currency) || "NGN";
+    payload.progress = payload.progress === undefined ? 0 : Number(payload.progress);
+    if (!Number.isFinite(payload.progress) || payload.progress < 0 || payload.progress > 100) return res.status(400).json({error:"Project progress must be between 0 and 100."});
+    if (!["low","normal","high","urgent"].includes(payload.priority)) return res.status(400).json({error:"Choose a valid project priority."});
+    if (payload.budget_amount !== undefined && payload.budget_amount !== null && payload.budget_amount !== "" && (!Number.isFinite(Number(payload.budget_amount)) || Number(payload.budget_amount) < 0)) return res.status(400).json({error:"Project budget must be a non-negative amount."});
+    if (payload.budget_amount === "") payload.budget_amount = null;
+  }
   if (["projects", "quotes", "invoices", "tickets"].includes(resource) && !payload.client_user_id) {
     return res.status(400).json({ error: "A client user ID is required." });
   }
@@ -1594,7 +1604,7 @@ app.patch("/api/admin/:resource/:id", requireStaff, async (req, res) => {
   }
   if (!(await staffCan(req, resource, "update"))) return res.status(403).json({ error: "Your staff role cannot edit this section." });
   const editable = {
-    certificates: ["certificate_title","programme","grade","description","status"], awards: ["status","award_title","award_type","description","award_level","award_scope","award_period","achievement_date","recipient_role","award_year","award_criteria"], enquiries: ["name","email","phone","service","subject","message","status"], enrollments: ["course_name","mode","institution","department","study_level","placement_duration","start_date","supervisor","status"], projects: ["title", "description", "service", "status", "progress", "start_date", "due_date"],
+    certificates: ["certificate_title","programme","grade","description","status"], awards: ["status","award_title","award_type","description","award_level","award_scope","award_period","achievement_date","recipient_role","award_year","award_criteria"], enquiries: ["name","email","phone","service","subject","message","status"], enrollments: ["course_name","mode","institution","department","study_level","placement_duration","start_date","supervisor","status"], projects: ["title", "description", "service", "status", "progress", "start_date", "due_date", "priority", "budget_amount", "currency", "project_manager", "assigned_team", "deliverables", "internal_notes"],
     quotes: ["title", "description", "amount", "currency", "status", "valid_until"],
     invoices: ["description", "amount", "currency", "status", "due_date"],
     tickets: ["status", "priority"],
@@ -1605,6 +1615,13 @@ app.patch("/api/admin/:resource/:id", requireStaff, async (req, res) => {
   }[resource];
   if (!editable) return res.status(404).json({ error: "Unknown admin resource." });
   const payload = Object.fromEntries(editable.filter(key => req.body?.[key] !== undefined).map(key => [key, req.body[key]]));
+  if (resource === "projects") {
+    if (payload.progress !== undefined && (!Number.isFinite(Number(payload.progress)) || Number(payload.progress) < 0 || Number(payload.progress) > 100)) return res.status(400).json({error:"Project progress must be between 0 and 100."});
+    if (payload.priority !== undefined && !["low","normal","high","urgent"].includes(payload.priority)) return res.status(400).json({error:"Choose a valid project priority."});
+    if (payload.budget_amount !== undefined && payload.budget_amount !== null && payload.budget_amount !== "" && (!Number.isFinite(Number(payload.budget_amount)) || Number(payload.budget_amount) < 0)) return res.status(400).json({error:"Project budget must be a non-negative amount."});
+    if (payload.budget_amount === "") payload.budget_amount = null;
+    payload.updated_at = new Date().toISOString();
+  }
   if (resource==="enquiries" && payload.status!==undefined && !["new","in_review","contacted","qualified","converted","closed"].includes(payload.status)) return res.status(400).json({error:"Choose a valid enquiry status."});
   if (resource==="enquiries" && payload.email!==undefined && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(payload.email))) return res.status(400).json({error:"Enter a valid enquiry email address."});
   if (resource==="enrollments" && payload.status!==undefined && !["pending","approved","in_progress","completed","rejected","withdrawn"].includes(payload.status)) return res.status(400).json({error:"Choose a valid enrolment status."});
@@ -1987,6 +2004,17 @@ ensureStaffPermissionSchema().then(async () => {
   await authDatabasePool.query("ALTER TABLE public.stc_awards ADD COLUMN IF NOT EXISTS recipient_role TEXT");
   await authDatabasePool.query("ALTER TABLE public.stc_awards ADD COLUMN IF NOT EXISTS award_year INTEGER NOT NULL DEFAULT EXTRACT(YEAR FROM NOW())::INTEGER");
   await authDatabasePool.query("ALTER TABLE public.stc_awards ADD COLUMN IF NOT EXISTS award_criteria TEXT");
+  await authDatabasePool.query("ALTER TABLE public.stc_projects ADD COLUMN IF NOT EXISTS project_reference TEXT");
+  await authDatabasePool.query("ALTER TABLE public.stc_projects ADD COLUMN IF NOT EXISTS priority TEXT NOT NULL DEFAULT 'normal'");
+  await authDatabasePool.query("ALTER TABLE public.stc_projects ADD COLUMN IF NOT EXISTS budget_amount NUMERIC(12,2)");
+  await authDatabasePool.query("ALTER TABLE public.stc_projects ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'NGN'");
+  await authDatabasePool.query("ALTER TABLE public.stc_projects ADD COLUMN IF NOT EXISTS project_manager TEXT");
+  await authDatabasePool.query("ALTER TABLE public.stc_projects ADD COLUMN IF NOT EXISTS assigned_team TEXT");
+  await authDatabasePool.query("ALTER TABLE public.stc_projects ADD COLUMN IF NOT EXISTS deliverables TEXT");
+  await authDatabasePool.query("ALTER TABLE public.stc_projects ADD COLUMN IF NOT EXISTS internal_notes TEXT");
+  await authDatabasePool.query("ALTER TABLE public.stc_projects ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()");
+  await authDatabasePool.query("UPDATE public.stc_projects SET project_reference = 'STC-PRJ-' || TO_CHAR(COALESCE(created_at,NOW()), 'YYYY') || '-' || LPAD(id::text, 6, '0') WHERE project_reference IS NULL");
+  await authDatabasePool.query("CREATE UNIQUE INDEX IF NOT EXISTS stc_projects_reference_uidx ON public.stc_projects(project_reference) WHERE project_reference IS NOT NULL");
 
   app.listen(PORT, () => console.log("Stanley Tech Connect platform listening on " + PORT));
 }).catch(error => {

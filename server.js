@@ -1905,6 +1905,13 @@ app.patch("/api/admin/:resource/:id", requireStaff, async (req, res) => {
   }[resource];
   if (!editable) return res.status(404).json({ error: "Unknown admin resource." });
   const payload = Object.fromEntries(editable.filter(key => req.body?.[key] !== undefined).map(key => [key, req.body[key]]));
+  if (resource === "media") {
+    if (payload.title !== undefined) { payload.title = clean(payload.title); if (!payload.title || payload.title.length > 160) return res.status(400).json({error:"Media title is required and must be 160 characters or fewer."}); }
+    if (payload.description !== undefined) { payload.description = clean(payload.description); if (payload.description.length > 1200) return res.status(400).json({error:"Media description must be 1,200 characters or fewer."}); }
+    if (payload.category !== undefined) { payload.category = clean(payload.category); if (!payload.category || payload.category.length > 100) return res.status(400).json({error:"Media category is required and must be 100 characters or fewer."}); }
+    if (payload.is_featured !== undefined) payload.is_featured = payload.is_featured === true || payload.is_featured === "true";
+    if (payload.is_published !== undefined) payload.is_published = payload.is_published === true || payload.is_published === "true";
+  }
   if (resource === "portfolio") {
     if (payload.title !== undefined) { payload.title = clean(payload.title); if (!payload.title || payload.title.length > 180) return res.status(400).json({error:"Project title is required and must be 180 characters or fewer."}); }
     if (payload.slug !== undefined || payload.title !== undefined) {

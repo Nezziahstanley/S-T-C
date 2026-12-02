@@ -910,7 +910,7 @@ app.post("/api/admin/external-certificates", requireStaff, async (req,res) => {
     user_id:null,recipient_name,recipient_email,recipient_organisation:recipient_organisation||null,
     enrollment_id:null,project_id:null,certificate_number,programme,certificate_title,description,
     grade:null,certificate_type:"external",service_name:"External certificate design and issuance",
-    period_start_date:null,period_end_date:null,issued_at:null,signer_name:sig.signer_name,
+    period_start_date:null,period_end_date:null,issued_at:new Date().toISOString(),signer_name:sig.signer_name,
     signer_title:sig.signer_title,signature_key:sig.signature_key,template_key:clean(req.body?.template_key)||"classic-navy",
     certificate_file_key:null,certificate_file_name:null,certificate_file_type:null,created_by:req.user.id,
     status:"draft",payment_status:"pending",payment_amount:amount,payment_currency:currency,
@@ -971,6 +971,7 @@ app.get("/api/admin/certificates", requireStaff, async (req,res) => {
   if(error)return sendError(res,error,500);
   const signedRecords=await Promise.all((records.data||[]).map(async item=>({
     ...item,signature_key:undefined,certificate_file_key:undefined,
+    signature_url:item.signature_key?(await db.storage.from("stc-private-files").createSignedUrl(item.signature_key,600)).data?.signedUrl||null:null,
     certificate_file_url:item.certificate_file_key?(await db.storage.from("stc-private-files").createSignedUrl(item.certificate_file_key,600)).data?.signedUrl||null:null
   })));
   res.json({items:signedRecords,total:total.count||0,counts:{total:total.count||0,issued:issued.count||0,draft:draft.count||0,revoked:revoked.count||0},limit:500});

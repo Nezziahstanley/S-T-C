@@ -312,7 +312,7 @@
   };
   const resourceStatusOptions = {
     enrollments:[["pending","Pending"],["approved","Approved"],["in_progress","In Progress"],["completed","Completed"],["rejected","Rejected"],["withdrawn","Withdrawn"]],
-    projects:[["pending","Pending"],["in_progress","In Progress"],["on_hold","On Hold"],["completed","Completed"],["cancelled","Cancelled"]],
+    projects:[["draft","Draft"],["pending","Pending"],["in_progress","In Progress"],["on_hold","On Hold"],["review","In Review"],["completed","Completed"],["cancelled","Cancelled"]],
     quotes:[["draft","Draft"],["sent","Sent"],["accepted","Accepted"],["rejected","Rejected"],["expired","Expired"]],
     invoices:[["draft","Draft"],["pending","Pending"],["partially_paid","Partially Paid"],["overdue","Overdue"],["cancelled","Cancelled"]],
     tickets:[["open","Open"],["in_progress","In Progress"],["waiting","Waiting"],["resolved","Resolved"],["closed","Closed"]],

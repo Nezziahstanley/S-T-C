@@ -640,3 +640,32 @@
 .stc-media-thumb-link{display:inline-flex;width:76px;height:58px;border-radius:9px;overflow:hidden;background:rgba(148,163,184,.12);align-items:center;justify-content:center}
 .stc-media-thumb{width:100%;height:100%;object-fit:cover}
 @media(max-width:760px){.stc-media-upload-form{grid-template-columns:1fr}.stc-media-upload-fields{grid-template-columns:1fr}.stc-media-upload-fields .stc-media-description-field{grid-column:auto}.stc-media-upload-preview{min-height:150px}}
+
+
+/* STC student overview */
+.stc-student-profile-summary{display:flex;align-items:center;gap:16px;margin:18px 0;padding:20px}
+.stc-student-profile-avatar{width:62px;height:62px;flex:0 0 62px;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:linear-gradient(135deg,#dbeafe,#ccfbf1);color:#164e63;font-weight:800;font-size:1.15rem}
+.stc-student-profile-avatar img{width:100%;height:100%;object-fit:cover}
+.stc-student-profile-copy{min-width:0;flex:1}
+.stc-student-profile-copy h3{margin:2px 0;font-size:1.08rem}
+.stc-student-profile-copy p,.stc-student-profile-copy small{display:block;margin:0;color:var(--muted,#718096);overflow-wrap:anywhere}
+.stc-student-institution{max-width:240px;text-align:right;color:var(--muted,#718096);font-size:.86rem}
+.stc-student-quick-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0}
+.stc-student-quick-links a{display:grid;gap:5px;padding:17px 19px;border:1px solid var(--border,#e5eaf0);border-radius:15px;background:var(--surface,#fff);transition:transform .2s,border-color .2s}
+.stc-student-quick-links a:hover{transform:translateY(-2px);border-color:#60a5fa}
+.stc-student-quick-links span{font-size:.76rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted,#718096)}
+.stc-student-quick-links strong{display:flex;justify-content:space-between;gap:10px;font-size:.94rem}
+.stc-student-quick-links b{color:#2563eb;font-size:1.1rem}
+.stc-student-overview-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:18px;margin:18px 0}
+.stc-student-progress>.stc-admin-panel-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.stc-student-progress>.stc-admin-panel-heading>strong{font-size:1.45rem;color:#0f766e}
+.stc-student-progress-track,.stc-student-status-track{height:9px;border-radius:99px;background:var(--surface-soft,#edf1f6);overflow:hidden}
+.stc-student-progress-track{margin:15px 0 8px}
+.stc-student-progress-track i,.stc-student-status-track i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#2563eb,#14b8a6)}
+.stc-student-progress>p{font-size:.82rem;color:var(--muted,#718096);margin:0 0 15px}
+.stc-student-status-row{margin-top:12px}
+.stc-student-status-row>div:first-child{display:flex;justify-content:space-between;gap:12px;font-size:.85rem;margin-bottom:5px}
+.stc-student-status-row strong{font-variant-numeric:tabular-nums}
+.stc-student-recent>.stc-dash-panel{margin:0}
+.stc-student-recent>.stc-dash-panel>h3{display:none}
+@media(max-width:760px){.stc-student-profile-summary{align-items:flex-start;flex-wrap:wrap}.stc-student-institution{width:100%;max-width:none;text-align:left}.stc-student-overview-grid,.stc-student-quick-links{grid-template-columns:1fr}}

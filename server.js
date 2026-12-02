@@ -148,6 +148,19 @@ const permissionCapabilities = {
 
 };
 
+async function ensureSupportTicketSchema() {
+  await authDatabasePool.query(`
+    ALTER TABLE public.stc_tickets ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT 'general';
+    ALTER TABLE public.stc_tickets ADD COLUMN IF NOT EXISTS assigned_to TEXT;
+    ALTER TABLE public.stc_tickets ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+    ALTER TABLE public.stc_tickets ADD COLUMN IF NOT EXISTS closed_at TIMESTAMPTZ;
+    ALTER TABLE public.stc_messages ADD COLUMN IF NOT EXISTS is_internal BOOLEAN NOT NULL DEFAULT FALSE;
+    CREATE INDEX IF NOT EXISTS stc_tickets_status_priority_idx ON public.stc_tickets(status,priority,created_at DESC);
+    CREATE INDEX IF NOT EXISTS stc_tickets_assigned_to_idx ON public.stc_tickets(assigned_to);
+    CREATE INDEX IF NOT EXISTS stc_messages_ticket_created_idx ON public.stc_messages(ticket_id,created_at);
+  `);
+}
+
 async function ensureStaffPermissionSchema() {
   await authDatabasePool.query(`
     CREATE TABLE IF NOT EXISTS public.stc_staff_role_definitions (
@@ -1396,6 +1409,91 @@ app.get("/api/admin/payments", requireStaff, async (req,res) => {
     return res.json({items:rows.rows,summary:summary.rows[0]||{}});
   } catch(error){return sendError(res,error,500);}
 });
+app.get("/api/admin/tickets", requireStaff, async (req,res) => {
+  if (!(await staffCan(req,"tickets","read"))) return res.status(403).json({error:"Your staff role cannot view support tickets."});
+  try {
+    const [rows,summary]=await Promise.all([
+      authDatabasePool.query(`
+        SELECT t.*, COALESCE(NULLIF(p.full_name,''),NULLIF(u.name,''),u.email,'Unknown client') AS client_name,
+          u.email AS client_email, assignee.name AS assignee_name, assignee.email AS assignee_email,
+          (SELECT COUNT(*)::int FROM public.stc_messages m WHERE m.ticket_id=t.id AND m.is_internal=FALSE) AS reply_count,
+          (SELECT MAX(m.created_at) FROM public.stc_messages m WHERE m.ticket_id=t.id AND m.is_internal=FALSE) AS last_reply_at
+        FROM public.stc_tickets t
+        LEFT JOIN public.stc_profiles p ON p.user_id=t.client_user_id
+        LEFT JOIN auth."user" u ON u.id=t.client_user_id
+        LEFT JOIN auth."user" assignee ON assignee.id=t.assigned_to
+        ORDER BY CASE WHEN t.status IN ('open','in_progress','waiting') THEN 0 ELSE 1 END,
+          CASE t.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,
+          t.created_at DESC LIMIT 500
+      `),
+      authDatabasePool.query(`
+        SELECT COUNT(*)::int AS total,
+          COUNT(*) FILTER (WHERE status='open')::int AS open,
+          COUNT(*) FILTER (WHERE status='in_progress')::int AS in_progress,
+          COUNT(*) FILTER (WHERE status='waiting')::int AS waiting,
+          COUNT(*) FILTER (WHERE status='resolved')::int AS resolved,
+          COUNT(*) FILTER (WHERE status='closed')::int AS closed,
+          COUNT(*) FILTER (WHERE priority IN ('urgent','high') AND status NOT IN ('resolved','closed'))::int AS urgent_high
+        FROM public.stc_tickets
+      `)
+    ]);
+    return res.json({items:rows.rows,summary:summary.rows[0]||{}});
+  } catch(error){return sendError(res,error,500);}
+});
+app.get("/api/admin/tickets/:id/messages", requireStaff, async (req,res) => {
+  if (!(await staffCan(req,"tickets","read"))) return res.status(403).json({error:"Your staff role cannot view ticket conversations."});
+  const id=Number(req.params.id);
+  if(!Number.isInteger(id)||id<1)return res.status(400).json({error:"Invalid ticket ID."});
+  try {
+    const ticket=await authDatabasePool.query("SELECT id FROM public.stc_tickets WHERE id=$1",[id]);
+    if(!ticket.rowCount)return res.status(404).json({error:"Ticket not found."});
+    const messages=await authDatabasePool.query(`
+      SELECT m.id,m.ticket_id,m.sender_user_id,m.message,m.is_internal,m.created_at,
+        COALESCE(NULLIF(p.full_name,''),NULLIF(u.name,''),u.email,'STC Staff') AS sender_name,
+        u.email AS sender_email
+      FROM public.stc_messages m LEFT JOIN public.stc_profiles p ON p.user_id=m.sender_user_id
+      LEFT JOIN auth."user" u ON u.id=m.sender_user_id
+      WHERE m.ticket_id=$1 ORDER BY m.created_at ASC
+    `,[id]);
+    return res.json({messages:messages.rows});
+  } catch(error){return sendError(res,error,500);}
+});
+app.post("/api/admin/tickets/:id/messages", requireStaff, async (req,res) => {
+  if (!(await staffCan(req,"tickets","update"))) return res.status(403).json({error:"Your staff role cannot reply to support tickets."});
+  const id=Number(req.params.id),message=clean(req.body?.message),isInternal=req.body?.is_internal===true;
+  if(!Number.isInteger(id)||id<1||!message||message.length>4000)return res.status(400).json({error:"Enter a valid reply (maximum 4,000 characters)."});
+  try {
+    const ticket=await authDatabasePool.query("SELECT client_user_id,status,subject FROM public.stc_tickets WHERE id=$1",[id]);
+    if(!ticket.rowCount)return res.status(404).json({error:"Ticket not found."});
+    const inserted=await authDatabasePool.query("INSERT INTO public.stc_messages(ticket_id,sender_user_id,message,is_internal) VALUES($1,$2,$3,$4) RETURNING *",[id,req.user.id,message,isInternal]);
+    await authDatabasePool.query("UPDATE public.stc_tickets SET updated_at=NOW(),status=CASE WHEN status IN ('resolved','closed') AND $2=FALSE THEN 'in_progress' ELSE status END WHERE id=$1",[id,isInternal]);
+    if(!isInternal&&ticket.rows[0].client_user_id) await db.from("stc_notifications").insert({user_id:ticket.rows[0].client_user_id,title:"Support team replied",body:"There is a new reply to your support ticket: "+ticket.rows[0].subject});
+    await audit(req.user,isInternal?"add_internal_ticket_note":"reply_to_ticket","tickets",id,{message_id:inserted.rows[0].id});
+    return res.status(201).json({message:isInternal?"Internal note saved.":"Reply sent to the client.",item:inserted.rows[0]});
+  } catch(error){return sendError(res,error,400);}
+});
+app.patch("/api/admin/tickets/:id", requireStaff, async (req,res) => {
+  if (!(await staffCan(req,"tickets","update"))) return res.status(403).json({error:"Your staff role cannot update support tickets."});
+  const id=Number(req.params.id),status=clean(req.body?.status),priority=clean(req.body?.priority),category=clean(req.body?.category),assignedTo=req.body?.assigned_to===null||req.body?.assigned_to===""?null:clean(req.body?.assigned_to);
+  const payload={};
+  if(status){if(!["open","in_progress","waiting","resolved","closed"].includes(status))return res.status(400).json({error:"Choose a valid ticket status."});payload.status=status;payload.closed_at=status==="closed"?new Date().toISOString():null;}
+  if(priority){if(!["low","normal","high","urgent"].includes(priority))return res.status(400).json({error:"Choose a valid ticket priority."});payload.priority=priority;}
+  if(category){if(!["general","technical","website","training","billing","project","account","other"].includes(category))return res.status(400).json({error:"Choose a valid ticket category."});payload.category=category;}
+  if(req.body?.assigned_to!==undefined){
+    if(assignedTo){const staff=await authDatabasePool.query("SELECT user_id FROM public.stc_staff_roles WHERE user_id=$1 AND is_active=TRUE",[assignedTo]);if(!staff.rowCount)return res.status(400).json({error:"Select an active STC staff member."});}
+    payload.assigned_to=assignedTo;
+  }
+  if(!Object.keys(payload).length)return res.status(400).json({error:"No valid ticket updates supplied."});
+  payload.updated_at=new Date().toISOString();
+  const keys=Object.keys(payload),values=[...Object.values(payload),id];
+  try{
+    const result=await authDatabasePool.query("UPDATE public.stc_tickets SET "+keys.map((key,i)=>key+"=$"+(i+1)).join(",")+" WHERE id=$"+values.length+" RETURNING *",values);
+    if(!result.rowCount)return res.status(404).json({error:"Ticket not found."});
+    await audit(req.user,"update_ticket","tickets",id,payload);
+    return res.json({item:result.rows[0],message:"Ticket updated."});
+  }catch(error){return sendError(res,error,400);}
+});
+
 app.get("/api/admin/:resource", requireStaff, async (req, res) => {
   const table = adminTables[req.params.resource];
   if (!table) return res.status(404).json({ error: "Unknown admin resource." });
@@ -2104,6 +2202,7 @@ async function ensureDirectoryRecordSchema() {
 app.use("/api", (_req, res) => res.status(404).json({ error: "API route not found." }));
 app.get("/{*splat}", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "index.html")));
 ensureStaffPermissionSchema().then(async () => {
+  await ensureSupportTicketSchema();
   await authDatabasePool.query("CREATE TABLE IF NOT EXISTS public.stc_account_controls (user_id TEXT PRIMARY KEY,status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','suspended','locked')),reason TEXT,updated_by TEXT,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
   await ensureDirectoryRecordSchema();
   await authDatabasePool.query("ALTER TABLE public.stc_certificates ADD COLUMN IF NOT EXISTS period_start_date DATE");

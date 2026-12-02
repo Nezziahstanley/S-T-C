@@ -1361,7 +1361,7 @@ app.get("/api/admin/:resource", requireStaff, async (req, res) => {
         LEFT JOIN public.stc_profiles profile ON profile.user_id = r.client_user_id
         LEFT JOIN auth."user" u ON u.id = r.client_user_id
         ${req.params.resource === "quotes" ? "LEFT JOIN public.stc_enquiries enquiry ON enquiry.id = r.enquiry_id" : ""}
-        ORDER BY record.created_at DESC NULLS LAST
+        ORDER BY r.created_at DESC NULLS LAST
         LIMIT 100
       `);
       return res.json({items:result.rows});

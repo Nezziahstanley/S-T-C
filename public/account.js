@@ -717,7 +717,7 @@
       const me = await request("/api/auth/me");
       const role = me.role || "client";
       const name = me.profile?.full_name || me.user?.email || "STC member";
-      let workspaceCertificates=[];
+      let workspaceCertificates=[],workspaceAwards=[];
       const requestedResource = location.hash.split("/")[2] || "";
       let allowedResources = role === "super_admin" ? Object.keys(resourceNames) : (staffResources[role] || []);
       if (role !== "super_admin" && role !== "student" && role !== "client") {
@@ -881,7 +881,7 @@
       let content = "";
       if (role === "student") {
         const data = await request("/api/student/dashboard");
-        workspaceCertificates=data.certificates||[];
+        workspaceCertificates=data.certificates||[];workspaceAwards=data.awards||[];
         content = '<div class="stc-dash-welcome"><div><span class="stc-auth-kicker">STUDENT WORKSPACE</span><h2>Welcome, '+esc(name)+'</h2><p>'+esc(data.profile?.institution || "Your learning journey with STC starts here.")+'</p></div><span class="stc-dash-role">STUDENT</span></div><div class="stc-dash-metrics">'+metric("Training applications",data.enrollments.length)+metric("Certificates",data.certificates.length)+metric("Awards",data.awards.length)+metric("Notifications",data.notifications.length)+'</div><div class="stc-dash-grid">'+simpleTable("My training applications",data.enrollments,["course_name","mode","status","created_at"])+certificateWorkspaceCards(workspaceCertificates)+awardWorkspaceCards(data.awards)+awardWorkspaceCards(data.awards)+simpleTable("Recent notifications",data.notifications,["title","message","created_at"])+'</div>';
       } else if (role === "client") {
         const data = await request("/api/client/dashboard");
@@ -925,7 +925,7 @@
       }
       showAccount('<div class="stc-dashboard"><header class="stc-dash-top"><a class="stc-auth-brand" href="#home"><img src="/assets/logo.png" alt="STC"><span>STANLEY TECH CONNECT</span></a><div class="stc-dash-top-actions"><span>'+esc(roleNames[role]||role)+'</span>'+(role==="super_admin"?'<button id="stcAdminProfileButton" class="stc-admin-profile-trigger" type="button"><span class="stc-admin-profile-mini">A</span><span>My profile</span></button>':"")+'<button id="stcLogout" type="button">Sign out</button></div></header>'+"<div id=\"stcAdminProfileModal\" class=\"stc-own-profile-modal hidden\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"stcOwnProfileTitle\"><section class=\"stc-own-profile-dialog\"><header><div><span class=\"stc-auth-kicker\">ACCOUNT SETTINGS</span><h2 id=\"stcOwnProfileTitle\">My administrator profile</h2></div><button type=\"button\" id=\"stcOwnProfileDismiss\" class=\"stc-own-profile-x\" aria-label=\"Close\">×</button></header><div id=\"stcAdminProfileBody\"><p class=\"stc-dash-empty\">Loading…</p></div></section></div>"+adminLayoutStart(role,"")+'<main class="stc-dash-main">'+content+'<div class="stc-dash-footer"><a href="#account/change-password">Change password</a><a href="#home">Visit public website</a></div></main>'+adminLayoutEnd(role)+'</div>');
       document.querySelectorAll("[data-certificate-print]").forEach(button=>button.addEventListener("click",()=>{const cert=workspaceCertificates.find(x=>String(x.id)===button.dataset.certificatePrint);if(cert)openCertificatePrint(cert);}));
-      document.querySelectorAll("[data-award-print]").forEach(button=>button.addEventListener("click",()=>{const award=(window.stcWorkspaceAwards||[]).find(x=>String(x.id)===button.dataset.awardPrint);if(award)openAwardPrint(award);}));
+      document.querySelectorAll("[data-award-print]").forEach(button=>button.addEventListener("click",()=>{const award=workspaceAwards.find(x=>String(x.id)===button.dataset.awardPrint);if(award)openAwardPrint(award);}));
       if (role === "super_admin") { bindAdminDashboard(); bindSuperAdminProfile(); }
       $("#stcLogout")?.addEventListener("click",()=>{clearSession();location.hash="#account/login";});
     } catch (error) {

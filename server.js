@@ -1454,7 +1454,7 @@ app.get("/api/admin/tickets", requireStaff, async (req,res) => {
         FROM public.stc_tickets t
         LEFT JOIN public.stc_profiles p ON p.user_id=t.client_user_id
         LEFT JOIN auth."user" u ON u.id=t.client_user_id
-        LEFT JOIN auth."user" assignee ON assignee.id=t.assigned_to
+        LEFT JOIN auth."user" assignee ON assignee.id::text=t.assigned_to
         ORDER BY CASE WHEN t.status IN ('open','in_progress','waiting') THEN 0 ELSE 1 END,
           CASE t.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END,
           t.created_at DESC LIMIT 500

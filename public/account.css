@@ -669,3 +669,21 @@
 .stc-student-recent>.stc-dash-panel{margin:0}
 .stc-student-recent>.stc-dash-panel>h3{display:none}
 @media(max-width:760px){.stc-student-profile-summary{align-items:flex-start;flex-wrap:wrap}.stc-student-institution{width:100%;max-width:none;text-align:left}.stc-student-overview-grid,.stc-student-quick-links{grid-template-columns:1fr}}
+
+
+/* Student self-service profile editor */
+.stc-student-profile-editor{margin-top:18px;padding:clamp(18px,3vw,30px)}
+.stc-student-editor-heading{display:flex;align-items:center;gap:16px;padding-bottom:22px;margin-bottom:22px;border-bottom:1px solid var(--border,#e5eaf0)}
+.stc-student-editor-heading>div:nth-child(2){flex:1;min-width:0}
+.stc-student-editor-heading h3{margin:2px 0 8px}
+.stc-student-photo-button{display:inline-flex;align-items:center;justify-content:center;padding:10px 15px;border-radius:10px;background:#e8f1ff;color:#1d4ed8;font-weight:700;cursor:pointer}
+.stc-student-profile-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.stc-student-profile-form .stc-field{display:grid;gap:7px;font-size:.88rem;font-weight:650;color:var(--text,#243247)}
+.stc-student-profile-form input{width:100%;min-width:0;padding:12px 13px;border:1px solid var(--border,#dce3ec);border-radius:10px;background:var(--surface,#fff);color:var(--text,#243247)}
+.stc-student-profile-form input:focus{outline:2px solid #93c5fd;outline-offset:1px}
+.stc-student-profile-form input:disabled{background:var(--surface-soft,#f3f6fa);color:var(--muted,#718096)}
+.stc-student-profile-actions{grid-column:1/-1;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.stc-student-profile-actions .stc-auth-submit{width:auto;margin:0;padding:12px 18px}
+.stc-student-protected-note{margin:20px 0 0;padding:12px 14px;border-radius:10px;background:var(--surface-soft,#f3f6fa);color:var(--muted,#718096);font-size:.83rem}
+.stc-student-back-link,.stc-student-profile-top-link{color:#2563eb;font-weight:700}
+@media(max-width:680px){.stc-student-profile-form{grid-template-columns:1fr}.stc-student-editor-heading{align-items:flex-start;flex-wrap:wrap}.stc-student-profile-actions{grid-column:auto}.stc-student-back-link{font-size:.85rem}}

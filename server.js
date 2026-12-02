@@ -1349,16 +1349,20 @@ app.get("/api/admin/:resource", requireStaff, async (req, res) => {
   const table = adminTables[req.params.resource];
   if (!table) return res.status(404).json({ error: "Unknown admin resource." });
   if (!(await staffCan(req, req.params.resource, "read"))) return res.status(403).json({ error: "Your staff role cannot access this section." });
-  if (req.params.resource === "projects") {
+  if (["projects","quotes"].includes(req.params.resource)) {
     try {
+      const tableName = req.params.resource === "projects" ? "stc_projects" : "stc_quotes";
       const result = await authDatabasePool.query(`
-        SELECT p.*,
+        SELECT record.*,
           COALESCE(NULLIF(profile.full_name,''), NULLIF(u.name,''), u.email, 'Unlinked client') AS client_name,
-          u.email AS client_email
-        FROM public.stc_projects p
-        LEFT JOIN public.stc_profiles profile ON profile.user_id = p.client_user_id
-        LEFT JOIN auth."user" u ON u.id = p.client_user_id
-        ORDER BY p.created_at DESC NULLS LAST
+          u.email AS client_email,
+          enquiry.subject AS enquiry_subject,
+          enquiry.service AS enquiry_service
+        FROM public.${tableName} record
+        LEFT JOIN public.stc_profiles profile ON profile.user_id = record.client_user_id
+        LEFT JOIN auth."user" u ON u.id = record.client_user_id
+        LEFT JOIN public.stc_enquiries enquiry ON enquiry.id = record.enquiry_id
+        ORDER BY record.created_at DESC NULLS LAST
         LIMIT 100
       `);
       return res.json({items:result.rows});
@@ -1514,7 +1518,7 @@ app.post("/api/admin/:resource", requireStaff, async (req, res) => {
   const fields = {
     enquiries: ["name", "email", "phone", "service", "subject", "message"],
     projects: ["client_user_id", "title", "description", "service", "status", "progress", "start_date", "due_date", "priority", "budget_amount", "currency", "project_manager", "assigned_team", "deliverables", "internal_notes"],
-    quotes: ["client_user_id", "enquiry_id", "reference", "title", "description", "amount", "currency", "status", "valid_until"],
+    quotes: ["client_user_id", "enquiry_id", "reference", "title", "description", "scope_of_work", "amount", "subtotal", "discount_amount", "tax_rate", "tax_amount", "currency", "payment_terms", "terms_conditions", "status", "valid_until"],
     invoices: ["client_user_id", "project_id", "quote_id", "reference", "description", "amount", "currency", "status", "due_date"],
     tickets: ["client_user_id", "subject", "message", "status", "priority"],
     services: ["slug", "name", "summary", "description", "active", "sort_order"],
@@ -1522,6 +1526,21 @@ app.post("/api/admin/:resource", requireStaff, async (req, res) => {
     portfolio: ["title", "slug", "category", "summary", "details", "url", "featured"]
   }[resource];
   const payload = Object.fromEntries(fields.filter(key => req.body?.[key] !== undefined).map(key => [key, req.body[key]]));
+  if (resource === "quotes") {
+    payload.reference = clean(payload.reference) || ("STC-QT-" + new Date().getFullYear() + "-" + crypto.randomUUID().slice(0,8).toUpperCase());
+    payload.currency = clean(payload.currency) || "NGN";
+    payload.status = clean(payload.status) || "draft";
+    payload.amount = Number(payload.amount);
+    payload.subtotal = payload.subtotal === undefined || payload.subtotal === "" ? payload.amount : Number(payload.subtotal);
+    payload.discount_amount = payload.discount_amount === undefined || payload.discount_amount === "" ? 0 : Number(payload.discount_amount);
+    payload.tax_rate = payload.tax_rate === undefined || payload.tax_rate === "" ? 0 : Number(payload.tax_rate);
+    payload.tax_amount = payload.tax_amount === undefined || payload.tax_amount === "" ? 0 : Number(payload.tax_amount);
+    if (!Number.isFinite(payload.amount) || payload.amount < 0 || !Number.isFinite(payload.subtotal) || payload.subtotal < 0 || !Number.isFinite(payload.discount_amount) || payload.discount_amount < 0 || !Number.isFinite(payload.tax_rate) || payload.tax_rate < 0 || payload.tax_rate > 100 || !Number.isFinite(payload.tax_amount) || payload.tax_amount < 0) return res.status(400).json({error:"Enter valid non-negative quote amounts and a tax rate from 0 to 100."});
+    if (!["draft","sent","accepted","rejected","expired"].includes(payload.status)) return res.status(400).json({error:"Choose a valid quote status."});
+    if (payload.status === "sent") payload.sent_at = new Date().toISOString();
+    if (payload.status === "accepted") payload.accepted_at = new Date().toISOString();
+    if (payload.status === "rejected") payload.rejected_at = new Date().toISOString();
+  }
   if (resource === "projects") {
     payload.project_reference = "STC-PRJ-" + new Date().getFullYear() + "-" + crypto.randomUUID().slice(0,8).toUpperCase();
     payload.priority = clean(payload.priority) || "normal";
@@ -1621,7 +1640,7 @@ app.patch("/api/admin/:resource/:id", requireStaff, async (req, res) => {
   if (!(await staffCan(req, resource, "update"))) return res.status(403).json({ error: "Your staff role cannot edit this section." });
   const editable = {
     certificates: ["certificate_title","programme","grade","description","status"], awards: ["status","award_title","award_type","description","award_level","award_scope","award_period","achievement_date","recipient_role","award_year","award_criteria"], enquiries: ["name","email","phone","service","subject","message","status"], enrollments: ["course_name","mode","institution","department","study_level","placement_duration","start_date","supervisor","status"], projects: ["title", "description", "service", "status", "progress", "start_date", "due_date", "priority", "budget_amount", "currency", "project_manager", "assigned_team", "deliverables", "internal_notes"],
-    quotes: ["title", "description", "amount", "currency", "status", "valid_until"],
+    quotes: ["title", "description", "scope_of_work", "amount", "subtotal", "discount_amount", "tax_rate", "tax_amount", "currency", "payment_terms", "terms_conditions", "status", "valid_until"],
     invoices: ["description", "amount", "currency", "status", "due_date"],
     tickets: ["status", "priority"],
     services: ["name", "summary", "description", "active", "sort_order"],
@@ -1631,6 +1650,15 @@ app.patch("/api/admin/:resource/:id", requireStaff, async (req, res) => {
   }[resource];
   if (!editable) return res.status(404).json({ error: "Unknown admin resource." });
   const payload = Object.fromEntries(editable.filter(key => req.body?.[key] !== undefined).map(key => [key, req.body[key]]));
+  if (resource === "quotes") {
+    for (const key of ["amount","subtotal","discount_amount","tax_rate","tax_amount"]) if (payload[key] !== undefined && payload[key] !== null && payload[key] !== "" && (!Number.isFinite(Number(payload[key])) || Number(payload[key]) < 0)) return res.status(400).json({error:"Quote amounts and tax rate must be valid non-negative numbers."});
+    if (payload.tax_rate !== undefined && Number(payload.tax_rate) > 100) return res.status(400).json({error:"Tax rate cannot exceed 100 percent."});
+    for (const key of ["amount","subtotal","discount_amount","tax_rate","tax_amount"]) if (payload[key] !== undefined && payload[key] !== null && payload[key] !== "") payload[key] = Number(payload[key]);
+    if (payload.status !== undefined && !["draft","sent","accepted","rejected","expired"].includes(payload.status)) return res.status(400).json({error:"Choose a valid quote status."});
+    if (payload.status === "sent") payload.sent_at = new Date().toISOString();
+    if (payload.status === "accepted") payload.accepted_at = new Date().toISOString();
+    if (payload.status === "rejected") payload.rejected_at = new Date().toISOString();
+  }
   if (resource === "projects") {
     if (payload.progress !== undefined && (!Number.isFinite(Number(payload.progress)) || Number(payload.progress) < 0 || Number(payload.progress) > 100)) return res.status(400).json({error:"Project progress must be between 0 and 100."});
     if (payload.priority !== undefined && !["low","normal","high","urgent"].includes(payload.priority)) return res.status(400).json({error:"Choose a valid project priority."});
@@ -2032,6 +2060,17 @@ ensureStaffPermissionSchema().then(async () => {
   await authDatabasePool.query("ALTER TABLE public.stc_projects ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()");
   await authDatabasePool.query("UPDATE public.stc_projects SET project_reference = 'STC-PRJ-' || TO_CHAR(COALESCE(created_at,NOW()), 'YYYY') || '-' || LPAD(id::text, 6, '0') WHERE project_reference IS NULL");
   await authDatabasePool.query("CREATE UNIQUE INDEX IF NOT EXISTS stc_projects_reference_uidx ON public.stc_projects(project_reference) WHERE project_reference IS NOT NULL");
+  await authDatabasePool.query("ALTER TABLE public.stc_quotes ADD COLUMN IF NOT EXISTS scope_of_work TEXT");
+  await authDatabasePool.query("ALTER TABLE public.stc_quotes ADD COLUMN IF NOT EXISTS payment_terms TEXT");
+  await authDatabasePool.query("ALTER TABLE public.stc_quotes ADD COLUMN IF NOT EXISTS terms_conditions TEXT");
+  await authDatabasePool.query("ALTER TABLE public.stc_quotes ADD COLUMN IF NOT EXISTS subtotal NUMERIC(12,2)");
+  await authDatabasePool.query("ALTER TABLE public.stc_quotes ADD COLUMN IF NOT EXISTS discount_amount NUMERIC(12,2) NOT NULL DEFAULT 0");
+  await authDatabasePool.query("ALTER TABLE public.stc_quotes ADD COLUMN IF NOT EXISTS tax_rate NUMERIC(6,3) NOT NULL DEFAULT 0");
+  await authDatabasePool.query("ALTER TABLE public.stc_quotes ADD COLUMN IF NOT EXISTS tax_amount NUMERIC(12,2) NOT NULL DEFAULT 0");
+  await authDatabasePool.query("ALTER TABLE public.stc_quotes ADD COLUMN IF NOT EXISTS sent_at TIMESTAMPTZ");
+  await authDatabasePool.query("ALTER TABLE public.stc_quotes ADD COLUMN IF NOT EXISTS accepted_at TIMESTAMPTZ");
+  await authDatabasePool.query("ALTER TABLE public.stc_quotes ADD COLUMN IF NOT EXISTS rejected_at TIMESTAMPTZ");
+  await authDatabasePool.query("CREATE UNIQUE INDEX IF NOT EXISTS stc_quotes_reference_uidx ON public.stc_quotes(reference) WHERE reference IS NOT NULL");
 
   app.listen(PORT, () => console.log("Stanley Tech Connect platform listening on " + PORT));
 }).catch(error => {

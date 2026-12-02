@@ -499,6 +499,7 @@ app.get("/api/student/dashboard", requireUser, async (req, res) => {
   const studentCertificates=await Promise.all((results[2].data||[]).map(async item=>({
     ...item,signature_key:undefined,certificate_file_key:undefined,
     signature_url:item.signature_key?(await db.storage.from("stc-private-files").createSignedUrl(item.signature_key,600)).data?.signedUrl||null:null,
+    payment_receipt_url:item.payment_receipt_key?(await db.storage.from("stc-private-files").createSignedUrl(item.payment_receipt_key,600)).data?.signedUrl||null:null,
     certificate_file_url:item.certificate_file_key?(await db.storage.from("stc-private-files").createSignedUrl(item.certificate_file_key,600)).data?.signedUrl||null:null
   })));
   res.json({ profile: profile || {}, enrollments: results[0].data || [], notifications: results[1].data || [], certificates: studentCertificates, awards: results[3].data || [] });
@@ -897,7 +898,7 @@ app.post("/api/admin/external-certificates", requireStaff, async (req,res) => {
   const recipient_organisation=clean(req.body?.recipient_organisation), programme=clean(req.body?.programme);
   const certificate_title=clean(req.body?.certificate_title)||"Certificate of Recognition";
   const description=clean(req.body?.description), amount=Number(req.body?.amount), currency=clean(req.body?.currency||"NGN").toUpperCase();
-  const payment_reference=clean(req.body?.payment_reference);
+  const payment_reference=clean(req.body?.payment_reference), receiptBase64=clean(req.body?.receipt_base64), receiptName=clean(req.body?.receipt_name);
   if(!recipient_name||recipient_name.length>120||!validEmail(recipient_email)||!programme||programme.length>180||certificate_title.length>160)
     return res.status(400).json({error:"Enter the recipient's full name, valid email, certificate title and programme."});
   if(!Number.isFinite(amount)||amount<=0||amount>100000000||!["NGN","USD","GBP","EUR"].includes(currency))
@@ -905,6 +906,17 @@ app.post("/api/admin/external-certificates", requireStaff, async (req,res) => {
   if(payment_reference.length>120)return res.status(400).json({error:"Payment reference is too long."});
   const {data:sig}=await db.from("stc_brand_signatures").select("signer_name,signer_title,signature_key").eq("id",1).maybeSingle();
   if(!sig?.signature_key||!sig.signer_name||!sig.signer_title)return res.status(409).json({error:"Save the official STC electronic signature before registering external certificates."});
+  let payment_receipt_key=null,payment_receipt_name=null;
+  if(receiptBase64){
+    const match=receiptBase64.match(/^data:(application\/pdf|image\/png|image\/jpeg);base64,([A-Za-z0-9+/=]+)$/);
+    if(!match)return res.status(400).json({error:"Payment receipt must be a PDF, PNG or JPG."});
+    const bytes=Buffer.from(match[2],"base64");if(!bytes.length||bytes.length>5*1024*1024)return res.status(400).json({error:"Payment receipt must be 5 MB or smaller."});
+    const ext=match[1]==="application/pdf"?"pdf":match[1]==="image/png"?"png":"jpg";
+    payment_receipt_key="certificates/external-payments/"+crypto.randomUUID()+"."+ext;
+    payment_receipt_name=receiptName.replace(/[^a-zA-Z0-9._ -]/g,"").slice(0,160)||"payment-receipt."+ext;
+    const {error:uploadError}=await db.storage.from("stc-private-files").upload(payment_receipt_key,bytes,{contentType:match[1],upsert:false});
+    if(uploadError)return sendError(res,uploadError,400);
+  }
   const certificate_number="STC-CERT-EXT-"+new Date().getFullYear()+"-"+crypto.randomUUID().replace(/-/g,"").slice(0,10).toUpperCase();
   const {data,error}=await db.from("stc_certificates").insert({
     user_id:null,recipient_name,recipient_email,recipient_organisation:recipient_organisation||null,
@@ -914,9 +926,9 @@ app.post("/api/admin/external-certificates", requireStaff, async (req,res) => {
     signer_title:sig.signer_title,signature_key:sig.signature_key,template_key:clean(req.body?.template_key)||"classic-navy",
     certificate_file_key:null,certificate_file_name:null,certificate_file_type:null,created_by:req.user.id,
     status:"draft",payment_status:"pending",payment_amount:amount,payment_currency:currency,
-    payment_reference:payment_reference||null
+    payment_reference:payment_reference||null,payment_receipt_key,payment_receipt_name
   }).select("*").single();
-  if(error)return sendError(res,error,400);
+  if(error){if(payment_receipt_key)await db.storage.from("stc-private-files").remove([payment_receipt_key]);return sendError(res,error,400);}
   await audit(req.user,"register_external_certificate","certificates",data.id,{certificate_number,recipient_email,amount,currency});
   res.status(201).json({certificate:data,message:"External certificate order registered. It will become verifiable only after payment is confirmed and the certificate is issued."});
 });
@@ -1962,6 +1974,8 @@ ensureStaffPermissionSchema().then(async () => {
   await authDatabasePool.query("ALTER TABLE public.stc_certificates ADD COLUMN IF NOT EXISTS payment_reference TEXT");
   await authDatabasePool.query("ALTER TABLE public.stc_certificates ADD COLUMN IF NOT EXISTS payment_verified_by TEXT");
   await authDatabasePool.query("ALTER TABLE public.stc_certificates ADD COLUMN IF NOT EXISTS payment_verified_at TIMESTAMPTZ");
+  await authDatabasePool.query("ALTER TABLE public.stc_certificates ADD COLUMN IF NOT EXISTS payment_receipt_key TEXT");
+  await authDatabasePool.query("ALTER TABLE public.stc_certificates ADD COLUMN IF NOT EXISTS payment_receipt_name TEXT");
 
   app.listen(PORT, () => console.log("Stanley Tech Connect platform listening on " + PORT));
 }).catch(error => {

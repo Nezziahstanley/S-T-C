@@ -507,6 +507,48 @@ app.post("/api/account/profile", requireUser, async (req, res) => {
   res.status(201).json({ profile: data, role: account_type });
 });
 
+// Student self-service profile update. Student number and account type remain server-controlled.
+app.patch("/api/student/profile", requireUser, async (req,res) => {
+  const uid=req.user.id;
+  const full_name=clean(req.body?.full_name), phone=clean(req.body?.phone);
+  const institution=clean(req.body?.institution), department=clean(req.body?.department), study_level=clean(req.body?.study_level);
+  if(!full_name||full_name.length>120||phone.length>40||!institution||institution.length>180||!department||department.length>160||!study_level||study_level.length>80)
+    return res.status(400).json({error:"Complete the required profile fields using the stated length limits."});
+  try {
+    const current=await db.from("stc_profiles").select("account_type,student_number").eq("user_id",uid).maybeSingle();
+    if(current.error)return sendError(res,current.error,500);
+    if(current.data?.account_type!=="student")return res.status(403).json({error:"A student account is required."});
+    const updated=await db.from("stc_profiles").update({full_name,phone:phone||null,institution,department,study_level}).eq("user_id",uid).select("full_name,phone,institution,department,study_level,student_number").single();
+    if(updated.error)return sendError(res,updated.error,400);
+    await authDatabasePool.query('UPDATE auth."user" SET name=$1,"updatedAt"=NOW() WHERE id=$2',[full_name,uid]);
+    await audit(req.user,"update_student_profile","profiles",uid,{fields:["full_name","phone","institution","department","study_level"]});
+    res.json({message:"Your student profile has been updated.",profile:updated.data});
+  } catch(error){return sendError(res,error,500);}
+});
+
+// Student profile photo upload; stored in STC media and linked to the authenticated user only.
+app.post("/api/student/profile/avatar", requireUser, async (req,res) => {
+  const uid=req.user.id, mime=clean(req.body?.mimeType).toLowerCase(), encoded=clean(req.body?.data);
+  const formats={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
+  if(!formats[mime]||!encoded||encoded.length>3000000)return res.status(400).json({error:"Choose a JPG, PNG or WEBP image no larger than 2 MB."});
+  try {
+    const profile=await db.from("stc_profiles").select("account_type").eq("user_id",uid).maybeSingle();
+    if(profile.error)return sendError(res,profile.error,500);
+    if(profile.data?.account_type!=="student")return res.status(403).json({error:"A student account is required."});
+    const buffer=Buffer.from(encoded,"base64");
+    if(!buffer.length||buffer.length>2*1024*1024)return res.status(400).json({error:"Profile image must be no larger than 2 MB."});
+    const key="students/"+uid+"/avatar."+formats[mime];
+    const uploaded=await db.storage.from("stc-media").upload(key,buffer,{contentType:mime,upsert:true});
+    if(uploaded.error)return sendError(res,new Error(uploaded.error.message),500);
+    const imageUrl=db.storage.from("stc-media").getPublicUrl(key).data.publicUrl;
+    const saved=await db.from("stc_profiles").update({avatar_key:key}).eq("user_id",uid);
+    if(saved.error)return sendError(res,saved.error,500);
+    await authDatabasePool.query('UPDATE auth."user" SET image=$1,"updatedAt"=NOW() WHERE id=$2',[imageUrl,uid]);
+    await audit(req.user,"update_student_avatar","profiles",uid,{mime_type:mime,size_bytes:buffer.length});
+    res.json({message:"Your profile photo has been updated.",image:imageUrl});
+  } catch(error){return sendError(res,error,500);}
+});
+
 // Student dashboard data is isolated to the authenticated student's own records.
 app.get("/api/student/dashboard", requireUser, async (req, res) => {
   const uid = req.user.id;

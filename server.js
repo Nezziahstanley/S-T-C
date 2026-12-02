@@ -890,6 +890,50 @@ app.post("/api/admin/certificates", requireStaff, async (req,res) => {
   await audit(req.user,"issue_certificate","certificates",data.id,{certificate_number,certificate_type});
   res.status(201).json({certificate:data,message:"Certificate issued successfully."});
 });
+
+app.post("/api/admin/external-certificates", requireStaff, async (req,res) => {
+  if(req.staffRole!=="super_admin") return res.status(403).json({error:"Only the Super Admin can register external certificate orders."});
+  const recipient_name=clean(req.body?.recipient_name), recipient_email=clean(req.body?.recipient_email).toLowerCase();
+  const recipient_organisation=clean(req.body?.recipient_organisation), programme=clean(req.body?.programme);
+  const certificate_title=clean(req.body?.certificate_title)||"Certificate of Recognition";
+  const description=clean(req.body?.description), amount=Number(req.body?.amount), currency=clean(req.body?.currency||"NGN").toUpperCase();
+  const payment_reference=clean(req.body?.payment_reference);
+  if(!recipient_name||recipient_name.length>120||!validEmail(recipient_email)||!programme||programme.length>180||certificate_title.length>160)
+    return res.status(400).json({error:"Enter the recipient's full name, valid email, certificate title and programme."});
+  if(!Number.isFinite(amount)||amount<=0||amount>100000000||!["NGN","USD","GBP","EUR"].includes(currency))
+    return res.status(400).json({error:"Enter a valid certificate fee and supported currency."});
+  if(payment_reference.length>120)return res.status(400).json({error:"Payment reference is too long."});
+  const {data:sig}=await db.from("stc_brand_signatures").select("signer_name,signer_title,signature_key").eq("id",1).maybeSingle();
+  if(!sig?.signature_key||!sig.signer_name||!sig.signer_title)return res.status(409).json({error:"Save the official STC electronic signature before registering external certificates."});
+  const certificate_number="STC-CERT-EXT-"+new Date().getFullYear()+"-"+crypto.randomUUID().replace(/-/g,"").slice(0,10).toUpperCase();
+  const {data,error}=await db.from("stc_certificates").insert({
+    user_id:null,recipient_name,recipient_email,recipient_organisation:recipient_organisation||null,
+    enrollment_id:null,project_id:null,certificate_number,programme,certificate_title,description,
+    grade:null,certificate_type:"external",service_name:"External certificate design and issuance",
+    period_start_date:null,period_end_date:null,issued_at:null,signer_name:sig.signer_name,
+    signer_title:sig.signer_title,signature_key:sig.signature_key,template_key:clean(req.body?.template_key)||"classic-navy",
+    certificate_file_key:null,certificate_file_name:null,certificate_file_type:null,created_by:req.user.id,
+    status:"draft",payment_status:"pending",payment_amount:amount,payment_currency:currency,
+    payment_reference:payment_reference||null
+  }).select("*").single();
+  if(error)return sendError(res,error,400);
+  await audit(req.user,"register_external_certificate","certificates",data.id,{certificate_number,recipient_email,amount,currency});
+  res.status(201).json({certificate:data,message:"External certificate order registered. It will become verifiable only after payment is confirmed and the certificate is issued."});
+});
+app.post("/api/admin/external-certificates/:id/confirm-payment", requireStaff, async (req,res) => {
+  if(req.staffRole!=="super_admin")return res.status(403).json({error:"Only the Super Admin can confirm external certificate payments."});
+  const id=Number(req.params.id), reference=clean(req.body?.payment_reference);
+  if(!Number.isSafeInteger(id)||id<1||!reference||reference.length>120)return res.status(400).json({error:"Enter the valid payment reference before confirming payment."});
+  const {data:cert}=await db.from("stc_certificates").select("id,certificate_number,status,payment_status,payment_reference,recipient_email").eq("id",id).eq("certificate_type","external").maybeSingle();
+  if(!cert)return res.status(404).json({error:"External certificate order not found."});
+  if(cert.status==="revoked")return res.status(409).json({error:"A revoked certificate order cannot be issued."});
+  if(cert.payment_status==="paid"&&cert.status==="issued")return res.status(409).json({error:"Payment has already been confirmed and certificate issued."});
+  const {data,error}=await db.from("stc_certificates").update({payment_status:"paid",payment_reference:reference,payment_verified_by:req.user.id,payment_verified_at:new Date().toISOString(),status:"issued",issued_at:new Date().toISOString()}).eq("id",id).eq("certificate_type","external").select("*").single();
+  if(error)return sendError(res,error,400);
+  await audit(req.user,"confirm_external_certificate_payment","certificates",id,{certificate_number:cert.certificate_number,payment_reference:reference});
+  try{await sendStcEmail({to:cert.recipient_email,subject:"Your certificate has been issued - Stanley Tech Connect",text:"Your certificate "+cert.certificate_number+" has been issued by Stanley Tech Connect. You can verify it at "+(STC_PUBLIC_URL||"https://stc-staging.onrender.com")+"/?verify="+encodeURIComponent(cert.certificate_number)+". Thank you."});}catch(e){console.error("External certificate email failed:",e.message);}
+  res.json({certificate:data,message:"Payment confirmed and external certificate issued."});
+});
 app.post("/api/admin/awards", requireStaff, async (req,res) => {
   if(req.staffRole!=="super_admin")return res.status(403).json({error:"Only the CEO administrator can issue official awards."});
   const user_id=clean(req.body?.user_id), award_title=clean(req.body?.award_title), award_type=clean(req.body?.award_type)||"Achievement", description=clean(req.body?.description);
@@ -1908,6 +1952,16 @@ ensureStaffPermissionSchema().then(async () => {
   await ensureDirectoryRecordSchema();
   await authDatabasePool.query("ALTER TABLE public.stc_certificates ADD COLUMN IF NOT EXISTS period_start_date DATE");
   await authDatabasePool.query("ALTER TABLE public.stc_certificates ADD COLUMN IF NOT EXISTS period_end_date DATE");
+  await authDatabasePool.query("ALTER TABLE public.stc_certificates ALTER COLUMN user_id DROP NOT NULL");
+  await authDatabasePool.query("ALTER TABLE public.stc_certificates ADD COLUMN IF NOT EXISTS recipient_email TEXT");
+  await authDatabasePool.query("ALTER TABLE public.stc_certificates ADD COLUMN IF NOT EXISTS recipient_organisation TEXT");
+  await authDatabasePool.query("ALTER TABLE public.stc_certificates ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT 'not_required'");
+  await authDatabasePool.query("ALTER TABLE public.stc_certificates ADD COLUMN IF NOT EXISTS payment_amount NUMERIC(12,2)");
+  await authDatabasePool.query("ALTER TABLE public.stc_certificates ADD COLUMN IF NOT EXISTS payment_currency TEXT");
+  await authDatabasePool.query("ALTER TABLE public.stc_certificates ADD COLUMN IF NOT EXISTS payment_reference TEXT");
+  await authDatabasePool.query("ALTER TABLE public.stc_certificates ADD COLUMN IF NOT EXISTS payment_verified_by TEXT");
+  await authDatabasePool.query("ALTER TABLE public.stc_certificates ADD COLUMN IF NOT EXISTS payment_verified_at TIMESTAMPTZ");
+
   app.listen(PORT, () => console.log("Stanley Tech Connect platform listening on " + PORT));
 }).catch(error => {
   console.error("STC staff permission schema initialization failed:", error);

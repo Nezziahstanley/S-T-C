@@ -1459,7 +1459,7 @@ app.post("/api/admin/enrollments", requireStaff, async (req,res)=>{
 app.post("/api/admin/:resource", requireStaff, async (req, res) => {
   const resource = req.params.resource;
   const table = adminTables[resource];
-  if (!table || ["enquiries", "payments", "media", "certificates", "awards"].includes(resource)) {
+  if (!table || ["payments", "media", "certificates", "awards"].includes(resource)) {
     return res.status(403).json({ error: "This resource cannot be created here." });
   }
   if (resource === "profiles") {
@@ -1497,6 +1497,7 @@ app.post("/api/admin/:resource", requireStaff, async (req, res) => {
   }
   if (!(await staffCan(req, resource, "create"))) return res.status(403).json({ error: "Your staff role cannot create records in this section." });
   const fields = {
+    enquiries: ["name", "email", "phone", "service", "subject", "message"],
     projects: ["client_user_id", "title", "description", "service", "status", "progress", "start_date", "due_date"],
     quotes: ["client_user_id", "enquiry_id", "reference", "title", "description", "amount", "currency", "status", "valid_until"],
     invoices: ["client_user_id", "project_id", "quote_id", "reference", "description", "amount", "currency", "status", "due_date"],
@@ -1593,7 +1594,7 @@ app.patch("/api/admin/:resource/:id", requireStaff, async (req, res) => {
   }
   if (!(await staffCan(req, resource, "update"))) return res.status(403).json({ error: "Your staff role cannot edit this section." });
   const editable = {
-    certificates: ["certificate_title","programme","grade","description","status"], awards: ["status","award_title","award_type","description","award_level","award_scope","award_period","achievement_date","recipient_role","award_year","award_criteria"], enrollments: ["course_name","mode","institution","department","study_level","placement_duration","start_date","supervisor","status"], enquiries: ["status"], projects: ["title", "description", "service", "status", "progress", "start_date", "due_date"],
+    certificates: ["certificate_title","programme","grade","description","status"], awards: ["status","award_title","award_type","description","award_level","award_scope","award_period","achievement_date","recipient_role","award_year","award_criteria"], enquiries: ["status"], enrollments: ["course_name","mode","institution","department","study_level","placement_duration","start_date","supervisor","status"], enquiries: ["status"], projects: ["title", "description", "service", "status", "progress", "start_date", "due_date"],
     quotes: ["title", "description", "amount", "currency", "status", "valid_until"],
     invoices: ["description", "amount", "currency", "status", "due_date"],
     tickets: ["status", "priority"],

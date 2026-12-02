@@ -511,7 +511,7 @@ app.get("/api/client/dashboard", requireUser, async (req, res) => {
   const uid = req.user.id;
   const results = await Promise.all([
     db.from("stc_profiles").select("full_name,phone,company,account_type,institution,department,study_level,student_number,avatar_key").eq("user_id", uid).maybeSingle(),
-    db.from("stc_projects").select("*").eq("client_user_id", uid).order("created_at", { ascending: false }),
+    db.from("stc_projects").select("id,project_reference,title,description,service,status,progress,start_date,due_date,priority,budget_amount,currency,project_manager,assigned_team,deliverables,created_at,updated_at").eq("client_user_id", uid).order("created_at", { ascending: false }),
     db.from("stc_quotes").select("*").eq("client_user_id", uid).order("created_at", { ascending: false }),
     db.from("stc_invoices").select("*").eq("client_user_id", uid).order("created_at", { ascending: false }),
     db.from("stc_payments").select("id,invoice_id,reference,amount,currency,method,status,transaction_reference,receipt_submitted_at,rejection_reason,created_at").eq("client_user_id", uid).order("created_at", { ascending: false }),

@@ -1594,7 +1594,7 @@ app.patch("/api/admin/:resource/:id", requireStaff, async (req, res) => {
   }
   if (!(await staffCan(req, resource, "update"))) return res.status(403).json({ error: "Your staff role cannot edit this section." });
   const editable = {
-    certificates: ["certificate_title","programme","grade","description","status"], awards: ["status","award_title","award_type","description","award_level","award_scope","award_period","achievement_date","recipient_role","award_year","award_criteria"], enquiries: ["status"], enrollments: ["course_name","mode","institution","department","study_level","placement_duration","start_date","supervisor","status"], enquiries: ["status"], projects: ["title", "description", "service", "status", "progress", "start_date", "due_date"],
+    certificates: ["certificate_title","programme","grade","description","status"], awards: ["status","award_title","award_type","description","award_level","award_scope","award_period","achievement_date","recipient_role","award_year","award_criteria"], enquiries: ["name","email","phone","service","subject","message","status"], enrollments: ["course_name","mode","institution","department","study_level","placement_duration","start_date","supervisor","status"], projects: ["title", "description", "service", "status", "progress", "start_date", "due_date"],
     quotes: ["title", "description", "amount", "currency", "status", "valid_until"],
     invoices: ["description", "amount", "currency", "status", "due_date"],
     tickets: ["status", "priority"],
@@ -1658,7 +1658,7 @@ app.delete("/api/admin/:resource/:id", requireStaff, async (req,res,next) => {
     }catch(error){return sendError(res,error,400);}
   }
   if(resource==="staff") return next();
-  const deletable=new Set(["projects","quotes","invoices","tickets","services","posts","portfolio","enrollments","certificates","awards","media"]);
+  const deletable=new Set(["enquiries","projects","quotes","invoices","tickets","services","posts","portfolio","enrollments","certificates","awards","media"]);
   if(!table || !deletable.has(resource))return res.status(403).json({error:"Records in this section cannot be deleted from the dashboard."});
   if(!(await staffCan(req,resource,"delete")))return res.status(403).json({error:"Your role does not have delete permission for this section."});
   const id=Number(req.params.id);

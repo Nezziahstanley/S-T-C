@@ -1356,12 +1356,11 @@ app.get("/api/admin/:resource", requireStaff, async (req, res) => {
         SELECT record.*,
           COALESCE(NULLIF(profile.full_name,''), NULLIF(u.name,''), u.email, 'Unlinked client') AS client_name,
           u.email AS client_email,
-          enquiry.subject AS enquiry_subject,
-          enquiry.service AS enquiry_service
+          ${req.params.resource === "quotes" ? "enquiry.subject AS enquiry_subject, enquiry.service AS enquiry_service" : "NULL::text AS enquiry_subject, NULL::text AS enquiry_service"}
         FROM public.${tableName} record
         LEFT JOIN public.stc_profiles profile ON profile.user_id = record.client_user_id
         LEFT JOIN auth."user" u ON u.id = record.client_user_id
-        LEFT JOIN public.stc_enquiries enquiry ON enquiry.id = record.enquiry_id
+        ${req.params.resource === "quotes" ? "LEFT JOIN public.stc_enquiries enquiry ON enquiry.id = record.enquiry_id" : ""}
         ORDER BY record.created_at DESC NULLS LAST
         LIMIT 100
       `);

@@ -1605,6 +1605,8 @@ app.patch("/api/admin/:resource/:id", requireStaff, async (req, res) => {
   }[resource];
   if (!editable) return res.status(404).json({ error: "Unknown admin resource." });
   const payload = Object.fromEntries(editable.filter(key => req.body?.[key] !== undefined).map(key => [key, req.body[key]]));
+  if (resource==="enquiries" && payload.status!==undefined && !["new","in_review","contacted","qualified","converted","closed"].includes(payload.status)) return res.status(400).json({error:"Choose a valid enquiry status."});
+  if (resource==="enquiries" && payload.email!==undefined && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(payload.email))) return res.status(400).json({error:"Enter a valid enquiry email address."});
   if (resource==="enrollments" && payload.status!==undefined && !["pending","approved","in_progress","completed","rejected","withdrawn"].includes(payload.status)) return res.status(400).json({error:"Choose a valid enrolment status."});
   if (["certificates","awards"].includes(resource) && payload.status!==undefined && !["draft","issued","revoked"].includes(payload.status)) return res.status(400).json({error:"Credential status must be draft, issued or revoked."});
   if(resource==="certificates"){

@@ -954,8 +954,8 @@ app.post("/api/admin/awards", requireStaff, async (req,res) => {
   const {data:sig}=await db.from("stc_brand_signatures").select("signer_name,signer_title,signature_key").eq("id",1).maybeSingle();
   if(!p?.full_name)return res.status(400).json({error:"Recipient profile name is missing."});
   if(!sig?.signature_key)return res.status(409).json({error:"Save the CEO electronic signature first."});
-  const award_number="STC-AWD-"+new Date().getFullYear()+"-"+crypto.randomUUID().slice(0,8).toUpperCase();
-  const {data,error}=await db.from("stc_awards").insert({user_id,recipient_name:p.full_name,award_title,award_type,description,award_number,signer_name:sig?.signer_name||null,signer_title:sig?.signer_title||null,signature_key:sig?.signature_key||null,created_by:req.user.id,status:"issued"}).select("*").single();
+  const award_number="STC-AWD-"+new Date().getFullYear()+"-"+crypto.randomUUID().replace(/-/g,"").slice(0,10).toUpperCase();
+  const {data,error}=await db.from("stc_awards").insert({user_id,recipient_name:p.full_name,award_title,award_type,description,award_number,signer_name:sig?.signer_name||null,signer_title:sig?.signer_title||null,signature_key:sig?.signature_key||null,created_by:req.user.id,status:"issued",issued_at:new Date().toISOString()}).select("*").single();
   if(error)return sendError(res,error,400);
   await db.from("stc_notifications").insert({user_id,title:"You have received an STC award",body:"Congratulations! "+award_title+" has been added to your STC credentials."});
   await audit(req.user,"issue_award","awards",data.id,{award_number});

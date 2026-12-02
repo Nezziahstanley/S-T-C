@@ -2070,7 +2070,7 @@ ensureStaffPermissionSchema().then(async () => {
   await authDatabasePool.query("ALTER TABLE public.stc_quotes ADD COLUMN IF NOT EXISTS sent_at TIMESTAMPTZ");
   await authDatabasePool.query("ALTER TABLE public.stc_quotes ADD COLUMN IF NOT EXISTS accepted_at TIMESTAMPTZ");
   await authDatabasePool.query("ALTER TABLE public.stc_quotes ADD COLUMN IF NOT EXISTS rejected_at TIMESTAMPTZ");
-  await authDatabasePool.query("CREATE UNIQUE INDEX IF NOT EXISTS stc_quotes_reference_uidx ON public.stc_quotes(reference) WHERE reference IS NOT NULL");
+  await authDatabasePool.query("CREATE INDEX IF NOT EXISTS stc_quotes_reference_idx ON public.stc_quotes(reference)");
 
   app.listen(PORT, () => console.log("Stanley Tech Connect platform listening on " + PORT));
 }).catch(error => {

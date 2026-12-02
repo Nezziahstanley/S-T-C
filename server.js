@@ -1381,14 +1381,15 @@ app.get("/api/admin/enrollments", requireStaff, async (req,res)=>{
 app.get("/api/admin/payments", requireStaff, async (req,res) => {
   if (!(await staffCan(req,"payments","read"))) return res.status(403).json({error:"Finance access is required."});
   try {
-    const [rows,summary]=await Promise.all([
+    const [rows,summary,methods,monthly,receivables]=await Promise.all([
       authDatabasePool.query(`
         SELECT p.id,p.invoice_id,p.client_user_id,p.reference,p.amount,p.currency,p.method,p.status,
           p.transaction_reference,p.gateway_reference,p.receipt_submitted_at,p.verified_at,
           p.verified_by,p.rejection_reason,p.created_at,
           (p.receipt_key IS NOT NULL) AS has_receipt,
           COALESCE(NULLIF(profile.full_name,''),NULLIF(u.name,''),u.email,'Unknown client') AS client_name,
-          u.email AS client_email, invoice.reference AS invoice_reference
+          u.email AS client_email, invoice.reference AS invoice_reference,
+          invoice.due_date AS invoice_due_date
         FROM public.stc_payments p
         LEFT JOIN public.stc_profiles profile ON profile.user_id=p.client_user_id
         LEFT JOIN auth."user" u ON u.id=p.client_user_id
@@ -1401,12 +1402,44 @@ app.get("/api/admin/payments", requireStaff, async (req,res) => {
           COUNT(*) FILTER (WHERE status='success')::int AS successful,
           COUNT(*) FILTER (WHERE status='rejected')::int AS rejected,
           COUNT(*) FILTER (WHERE status='pending')::int AS pending,
+          COUNT(*) FILTER (WHERE status='failed')::int AS failed,
           COALESCE(SUM(amount) FILTER (WHERE status='success' AND currency='NGN'),0)::numeric AS confirmed_ngn,
-          COALESCE(SUM(amount) FILTER (WHERE status='pending_verification'),0)::numeric AS awaiting_amount
+          COALESCE(SUM(amount) FILTER (WHERE status='pending_verification' AND currency='NGN'),0)::numeric AS awaiting_amount_ngn,
+          COALESCE(AVG(amount) FILTER (WHERE status='success' AND currency='NGN'),0)::numeric AS average_successful_ngn
         FROM public.stc_payments
+      `),
+      authDatabasePool.query(`
+        SELECT method,currency,COUNT(*)::int AS transactions,
+          COALESCE(SUM(amount) FILTER (WHERE status='success'),0)::numeric AS confirmed_amount,
+          COUNT(*) FILTER (WHERE status='pending_verification')::int AS awaiting_count
+        FROM public.stc_payments GROUP BY method,currency ORDER BY transactions DESC
+      `),
+      authDatabasePool.query(`
+        SELECT TO_CHAR(month_start,'Mon YYYY') AS month,
+          COUNT(*)::int AS transactions,
+          COALESCE(SUM(amount) FILTER (WHERE status='success' AND currency='NGN'),0)::numeric AS confirmed_ngn
+        FROM (
+          SELECT DATE_TRUNC('month',created_at) AS month_start,amount,status,currency
+          FROM public.stc_payments
+          WHERE created_at >= DATE_TRUNC('month',CURRENT_DATE)-INTERVAL '5 months'
+        ) payment_months
+        GROUP BY month_start ORDER BY month_start
+      `),
+      authDatabasePool.query(`
+        SELECT i.id,i.reference,i.amount,i.currency,i.due_date,i.status,
+          COALESCE(NULLIF(profile.full_name,''),NULLIF(u.name,''),u.email,'Unknown client') AS client_name,
+          COALESCE(paid.total_paid,0)::numeric AS total_paid,
+          GREATEST(COALESCE(i.amount,0)-COALESCE(paid.total_paid,0),0)::numeric AS balance_due
+        FROM public.stc_invoices i
+        LEFT JOIN public.stc_profiles profile ON profile.user_id=i.client_user_id
+        LEFT JOIN auth."user" u ON u.id=i.client_user_id
+        LEFT JOIN (SELECT invoice_id,SUM(amount) AS total_paid FROM public.stc_payments WHERE status='success' GROUP BY invoice_id) paid ON paid.invoice_id=i.id
+        WHERE GREATEST(COALESCE(i.amount,0)-COALESCE(paid.total_paid,0),0)>0
+          AND COALESCE(i.status,'') NOT IN ('cancelled','void')
+        ORDER BY i.due_date ASC NULLS FIRST LIMIT 100
       `)
     ]);
-    return res.json({items:rows.rows,summary:summary.rows[0]||{}});
+    return res.json({items:rows.rows,summary:summary.rows[0]||{},methods:methods.rows,monthly:monthly.rows,receivables:receivables.rows});
   } catch(error){return sendError(res,error,500);}
 });
 app.get("/api/admin/tickets", requireStaff, async (req,res) => {

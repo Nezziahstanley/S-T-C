@@ -1349,6 +1349,21 @@ app.get("/api/admin/:resource", requireStaff, async (req, res) => {
   const table = adminTables[req.params.resource];
   if (!table) return res.status(404).json({ error: "Unknown admin resource." });
   if (!(await staffCan(req, req.params.resource, "read"))) return res.status(403).json({ error: "Your staff role cannot access this section." });
+  if (req.params.resource === "projects") {
+    try {
+      const result = await authDatabasePool.query(`
+        SELECT p.*,
+          COALESCE(NULLIF(profile.full_name,''), NULLIF(u.name,''), u.email, 'Unlinked client') AS client_name,
+          u.email AS client_email
+        FROM public.stc_projects p
+        LEFT JOIN public.stc_profiles profile ON profile.user_id = p.client_user_id
+        LEFT JOIN auth."user" u ON u.id = p.client_user_id
+        ORDER BY p.created_at DESC NULLS LAST
+        LIMIT 100
+      `);
+      return res.json({items:result.rows});
+    } catch(error) { return sendError(res,error,500); }
+  }
   const { data, error } = await db.from(table).select("*").limit(100);
   if (error) return sendError(res, error, 500);
   res.json({ items: data || [] });
@@ -1514,6 +1529,7 @@ app.post("/api/admin/:resource", requireStaff, async (req, res) => {
     payload.progress = payload.progress === undefined ? 0 : Number(payload.progress);
     if (!Number.isFinite(payload.progress) || payload.progress < 0 || payload.progress > 100) return res.status(400).json({error:"Project progress must be between 0 and 100."});
     if (!["low","normal","high","urgent"].includes(payload.priority)) return res.status(400).json({error:"Choose a valid project priority."});
+    if (!["draft","pending","in_progress","on_hold","review","completed","cancelled"].includes(payload.status)) return res.status(400).json({error:"Choose a valid project status."});
     if (payload.budget_amount !== undefined && payload.budget_amount !== null && payload.budget_amount !== "" && (!Number.isFinite(Number(payload.budget_amount)) || Number(payload.budget_amount) < 0)) return res.status(400).json({error:"Project budget must be a non-negative amount."});
     if (payload.budget_amount === "") payload.budget_amount = null;
   }
@@ -1618,6 +1634,7 @@ app.patch("/api/admin/:resource/:id", requireStaff, async (req, res) => {
   if (resource === "projects") {
     if (payload.progress !== undefined && (!Number.isFinite(Number(payload.progress)) || Number(payload.progress) < 0 || Number(payload.progress) > 100)) return res.status(400).json({error:"Project progress must be between 0 and 100."});
     if (payload.priority !== undefined && !["low","normal","high","urgent"].includes(payload.priority)) return res.status(400).json({error:"Choose a valid project priority."});
+    if (payload.status !== undefined && !["draft","pending","in_progress","on_hold","review","completed","cancelled"].includes(payload.status)) return res.status(400).json({error:"Choose a valid project status."});
     if (payload.budget_amount !== undefined && payload.budget_amount !== null && payload.budget_amount !== "" && (!Number.isFinite(Number(payload.budget_amount)) || Number(payload.budget_amount) < 0)) return res.status(400).json({error:"Project budget must be a non-negative amount."});
     if (payload.budget_amount === "") payload.budget_amount = null;
     payload.updated_at = new Date().toISOString();

@@ -527,8 +527,8 @@
     if(key==="user_id"&&defaults.studentPicker) return '<label class="stc-field">Student<select name="user_id" id="stcEnrollmentStudent" required><option value="">Loading students…</option></select></label>';
     if(key==="client_user_id"&&resource==="projects") return '<label class="stc-field">Client account<select name="client_user_id" id="stcProjectClient" required><option value="">Loading clients…</option></select></label>';
     if(typeof defaults[key]==="boolean") return '<label class="stc-field stc-admin-edit-check"><input type="checkbox" name="'+esc(key)+'" '+(defaults[key]?'checked':'')+'> '+label+'</label>';
-    const long=["description","summary","excerpt","body","details","message"].includes(key);
-    const type=["amount","progress","sort_order","enquiry_id","project_id","quote_id"].includes(key)?"number":["start_date","due_date","valid_until","published_at"].includes(key)?"date":"text";
+    const long=["description","summary","excerpt","body","details","message","deliverables","internal_notes"].includes(key);
+    const type=["amount","progress","sort_order","enquiry_id","project_id","quote_id","budget_amount"].includes(key)?"number":["start_date","due_date","valid_until","published_at"].includes(key)?"date":"text";
     const value=defaults[key]??"";
     const control=long?'<textarea name="'+esc(key)+'" rows="3" '+(required.includes(key)?"required":"")+'></textarea>':'<input name="'+esc(key)+'" type="'+type+'" value="'+esc(value)+'" '+(required.includes(key)?"required":"")+' '+(type==="number"?'step="any"':'')+'>';
     return '<label class="stc-field">'+label+control+'</label>';

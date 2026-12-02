@@ -602,7 +602,7 @@ app.get("/api/client/tickets/:id/messages", requireUser, async (req, res) => {
     .eq("id", id).eq("client_user_id", req.user.id).maybeSingle();
   if (!ticket) return res.status(404).json({ error: "Ticket not found." });
   const { data, error } = await db.from("stc_messages")
-    .select("id,sender_user_id,message,created_at").eq("ticket_id", id).order("created_at");
+    .select("id,sender_user_id,message,created_at").eq("ticket_id", id).eq("is_internal", false).order("created_at");
   if (error) return sendError(res, error, 500);
   res.json({ messages: data || [] });
 });

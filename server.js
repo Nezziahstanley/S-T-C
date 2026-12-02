@@ -621,8 +621,12 @@ app.post("/api/client/invoices/:id/pay", requireUser, async (req, res) => {
     .eq("id", Number(req.params.id)).eq("client_user_id", req.user.id).maybeSingle();
   if (!invoice) return res.status(404).json({ error: "Invoice not found." });
   if (invoice.status === "paid") return res.status(409).json({ error: "Invoice already paid." });
-  const amount = Math.round(Number(invoice.amount) * 100);
-  if (!Number.isSafeInteger(amount) || amount < 100) return res.status(400).json({ error: "Invoice amount is invalid." });
+  const {data:successfulPayments,error:paymentLookupError}=await db.from("stc_payments").select("amount").eq("invoice_id",invoice.id).eq("status","success");
+  if(paymentLookupError)return sendError(res,paymentLookupError,500);
+  const paidSoFar=(successfulPayments||[]).reduce((sum,row)=>sum+Number(row.amount||0),0);
+  const outstanding=Math.max(0,Number(invoice.amount)-paidSoFar);
+  const amount=Math.round(outstanding*100);
+  if(!Number.isSafeInteger(amount)||amount<100)return res.status(409).json({error:"There is no payable balance remaining on this invoice."});
   const reference = "STC-" + crypto.randomUUID().replace(/-/g, "").toUpperCase();
   const paystackResponse = await fetch("https://api.paystack.co/transaction/initialize", {
     method: "POST",
@@ -639,7 +643,7 @@ app.post("/api/client/invoices/:id/pay", requireUser, async (req, res) => {
   }
   const { error } = await db.from("stc_payments").insert({
     invoice_id: invoice.id, client_user_id: req.user.id, reference,
-    amount: invoice.amount, currency: invoice.currency || "NGN",
+    amount: outstanding, currency: invoice.currency || "NGN",
     method: "paystack", status: "pending", gateway_reference: reference
   });
   if (error) return sendError(res, error, 500);

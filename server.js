@@ -2203,23 +2203,46 @@ app.patch("/api/account/profile", requireUser, async (req, res) => {
 });
 
 app.post("/api/student/enrollments", requireUser, async (req, res) => {
-  const { data: profile } = await db.from("stc_profiles").select("account_type")
+  const { data: profile, error: profileError } = await db.from("stc_profiles").select("account_type")
     .eq("user_id", req.user.id).maybeSingle();
+  if (profileError) return sendError(res, profileError, 500);
   if (profile?.account_type !== "student") return res.status(403).json({ error: "A student account is required." });
+
+  const allowedProgrammes = new Set([
+    "Basic Computer Training", "Microsoft Office Suite", "Web Development",
+    "Programming Basics", "Graphic Design", "Digital Skills / ICT",
+    "Data Analysis", "Virtual Assistant Training",
+    "SIWES / Industrial Training (IT) Placement"
+  ]);
   const course_name = clean(req.body?.course_name);
-  const mode = ["Online", "Physical", "Hybrid"].includes(req.body?.mode) ? req.body.mode : "Online";
+  const mode = clean(req.body?.mode);
   const institution = clean(req.body?.institution);
   const department = clean(req.body?.department);
   const study_level = clean(req.body?.study_level);
   const placement_duration = clean(req.body?.placement_duration);
   const start_date = clean(req.body?.start_date);
-  if (!course_name || course_name.length > 160 || institution.length > 180 ||
-      department.length > 160 || study_level.length > 80 || placement_duration.length > 80) {
-    return res.status(400).json({ error: "Check the programme and student details." });
+  if (!allowedProgrammes.has(course_name)) {
+    return res.status(400).json({ error: "Select a valid programme from the STC training catalogue." });
+  }
+  if (!["Online", "Physical", "Hybrid"].includes(mode)) {
+    return res.status(400).json({ error: "Select a valid learning mode." });
+  }
+  if (!institution || institution.length > 180 || !department || department.length > 160 ||
+      !study_level || study_level.length > 80 || placement_duration.length > 80) {
+    return res.status(400).json({ error: "Complete your institution, department and study level. Check the field length limits." });
+  }
+  let normalizedStartDate = null;
+  if (start_date) {
+    const parsed = new Date(start_date + "T00:00:00.000Z");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(start_date) || !Number.isFinite(parsed.getTime()) ||
+        parsed.toISOString().slice(0, 10) !== start_date) {
+      return res.status(400).json({ error: "Enter a valid preferred start date." });
+    }
+    normalizedStartDate = start_date;
   }
   const { data, error } = await db.from("stc_training_enrollments").insert({
     user_id: req.user.id, course_name, mode, institution, department, study_level,
-    placement_duration, start_date: /^\d{4}-\d{2}-\d{2}$/.test(start_date) ? start_date : null
+    placement_duration: placement_duration || null, start_date: normalizedStartDate
   }).select("*").single();
   if (error) return sendError(res, error, 400);
   await audit(req.user, "submit_training_enrollment", "training_enrollments", data.id, { course_name });
@@ -2234,11 +2257,11 @@ app.post("/api/student/enrollments", requireUser, async (req, res) => {
         "Email: " + clean(req.user.email),
         "Programme: " + course_name,
         "Mode: " + mode,
-        "Institution: " + (institution || "Not provided"),
-        "Department: " + (department || "Not provided"),
-        "Study level: " + (study_level || "Not provided"),
+        "Institution: " + institution,
+        "Department: " + department,
+        "Study level: " + study_level,
         "Placement duration: " + (placement_duration || "Not provided"),
-        "Start date: " + (start_date || "Not provided"),
+        "Start date: " + (normalizedStartDate || "Not provided"),
         "Application ID: " + data.id
       ].join("\\n"),
       replyTo: clean(req.user.email)

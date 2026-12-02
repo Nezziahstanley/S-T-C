@@ -604,3 +604,24 @@
 .stc-preview-meta strong{font-size:7px;letter-spacing:.2px;color:var(--cert-primary);overflow-wrap:anywhere}
 .stc-preview-meta small{font-size:5px;letter-spacing:.7px;color:#8994a4}
 @media(max-width:640px){.stc-certificate-preview-inner{min-height:300px!important;padding:13px!important}.stc-preview-meta{grid-template-columns:34px minmax(0,1fr)}.stc-preview-meta img{width:34px;height:34px}}
+
+
+/* STC Payments finance workspace */
+.stc-payment-analytics{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,1fr);gap:18px;margin:18px 0}
+.stc-payment-analytics>.stc-dash-panel,.stc-payment-receivables{min-width:0}
+.stc-payment-month-bars{display:grid;gap:15px;margin-top:18px}
+.stc-payment-month>div:first-child,.stc-payment-method-list>div{display:flex;justify-content:space-between;align-items:center;gap:14px}
+.stc-payment-month>div:first-child span,.stc-payment-month small,.stc-payment-method-list small{color:var(--muted,#718096);font-size:.82rem}
+.stc-payment-bar-track{height:9px;background:var(--surface-soft,#edf1f6);border-radius:99px;overflow:hidden;margin:7px 0 4px}
+.stc-payment-bar-track i{display:block;height:100%;background:linear-gradient(90deg,#2563eb,#16a6a1);border-radius:99px;min-width:2px}
+.stc-payment-method-list{display:grid;gap:0;margin-top:10px}
+.stc-payment-method-list>div{padding:13px 0;border-bottom:1px solid var(--border,#e5eaf0)}
+.stc-payment-method-list>div:last-child{border-bottom:0}
+.stc-payment-method-list>div span{display:grid;gap:4px}
+.stc-payment-receivables{margin:18px 0}
+.stc-payment-detail-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+.stc-payment-detail-list>div{padding:11px 0;border-bottom:1px solid var(--border,#e5eaf0);min-width:0}
+.stc-payment-detail-list dt{font-size:.78rem;color:var(--muted,#718096);margin-bottom:4px}
+.stc-payment-detail-list dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+#stcPaymentExport{white-space:nowrap}
+@media(max-width:800px){.stc-payment-analytics{grid-template-columns:1fr}.stc-payment-detail-list{grid-template-columns:1fr}}

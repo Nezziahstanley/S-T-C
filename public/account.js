@@ -443,7 +443,7 @@
         catch(error){window.alert(error.message);profileDelete.disabled=false;}
         return;
       }
-      const deleteEnrollment=event.target.closest("[data-resource-delete-id]");if(deleteEnrollment&&["enrollments","certificates"].includes(resource)){const isCertificate=resource==="certificates";if(!window.confirm(isCertificate?"Permanently delete this certificate record? This action cannot be undone.":"Delete this training enrolment? The student account will remain."))return;deleteEnrollment.disabled=true;try{await request("/api/admin/"+encodeURIComponent(resource)+"/"+encodeURIComponent(deleteEnrollment.dataset.resourceDeleteId),{method:"DELETE"});await renderDashboard();}catch(error){window.alert(error.message);deleteEnrollment.disabled=false;}return;}
+      const deleteEnrollment=event.target.closest("[data-resource-delete-id]");if(deleteEnrollment&&["enquiries","enrollments","certificates"].includes(resource)){const prompt=resource==="certificates"?"Permanently delete this certificate record? This action cannot be undone.":resource==="enquiries"?"Delete this enquiry permanently? This action cannot be undone.":"Delete this training enrolment? The student account will remain.";if(!window.confirm(prompt))return;deleteEnrollment.disabled=true;try{await request("/api/admin/"+encodeURIComponent(resource)+"/"+encodeURIComponent(deleteEnrollment.dataset.resourceDeleteId),{method:"DELETE"});await renderDashboard();}catch(error){window.alert(error.message);deleteEnrollment.disabled=false;}return;}
       const removeButton = event.target.closest("[data-remove-id]");
       if (!removeButton || resource !== "staff") return;
       const userId = removeButton.dataset.removeId;

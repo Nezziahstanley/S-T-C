@@ -151,6 +151,22 @@
   let staffRoleDefinitions = [];
   const resourceNames = { staff:"Staff & Permissions", profiles:"User Profiles", clients:"Client Management", students:"Student Management", enquiries:"Enquiries",projects:"Projects",quotes:"Quotes",invoices:"Invoices",payments:"Payments",tickets:"Support Tickets",services:"Services",posts:"Posts",portfolio:"Portfolio",media:"Media",enrollments:"Training Enrolments",certificates:"Certificates",awards:"Awards" };
   function metric(label,value) { return '<article class="stc-dash-metric"><small>'+esc(label)+'</small><strong>'+esc(value ?? 0)+'</strong></article>'; }
+  const studentNavGroups = [
+    ["MY LEARNING", [["Overview","","⌂"],["My Profile","profile","◉"],["Training & Enrolment","training","▤"],["My Learning","learning","▣"],["SIWES / Industrial Training","siwes","⌁"]]],
+    ["ACHIEVEMENTS", [["Certificates","certificates","▧"],["Awards & Recognition","awards","✦"]]],
+    ["ACCOUNT", [["Payments & Receipts","payments","₦"],["Notifications","notifications","♢"],["Support & Helpdesk","support","?"],["Settings & Security","settings","⚙"]]]
+  ];
+  function studentSidebar(active) {
+    return '<div class="stc-student-side-brand"><a href="#dashboard/student"><img src="/assets/logo.png" alt="STC"><span><strong>STANLEY TECH</strong><small>CONNECT</small></span></a><button type="button" id="stcStudentSidebarClose" aria-label="Close navigation">×</button></div><div class="stc-student-side-label">STUDENT PORTAL</div>' +
+      studentNavGroups.map(([group,links])=>'<section class="stc-student-nav-group"><h3>'+esc(group)+'</h3>'+links.map(([label,path,icon])=>'<a href="#dashboard/student'+(path?'/'+path:'')+'"'+(path===active?' aria-current="page" class="is-active"':'')+'><span class="stc-student-nav-icon" aria-hidden="true">'+icon+'</span><span>'+esc(label)+'</span></a>').join("")+'</section>').join("") +
+      '<div class="stc-student-sidebar-help"><span>NEED A HAND?</span><strong>We’re here to help.</strong><a href="#dashboard/student/support">Visit support →</a></div><button type="button" class="stc-student-signout" id="stcStudentSidebarLogout"><span aria-hidden="true">↪</span> Sign out</button>';
+  }
+  function studentWorkspace(content, active, name) {
+    const initials=String(name||"Student").trim().split(/\s+/).map(part=>part[0]).slice(0,2).join("").toUpperCase();
+    const titles={"":"Overview",profile:"My Profile",training:"Training & Enrolment",learning:"My Learning",siwes:"SIWES / Industrial Training",certificates:"Certificates",awards:"Awards & Recognition",payments:"Payments & Receipts",notifications:"Notifications",support:"Support & Helpdesk",settings:"Settings & Security"};
+    return '<div class="stc-student-workspace"><div class="stc-student-sidebar-backdrop" id="stcStudentSidebarBackdrop"></div><aside class="stc-student-sidebar" id="stcStudentSidebar">'+studentSidebar(active)+'</aside><section class="stc-student-main-column"><header class="stc-student-topbar"><div class="stc-student-topbar-left"><button type="button" class="stc-student-menu-toggle" id="stcStudentMenuToggle" aria-label="Open navigation" aria-controls="stcStudentSidebar" aria-expanded="false">☰</button><div><span>STUDENT WORKSPACE</span><strong>'+esc(titles[active]||"Student workspace")+'</strong></div></div><div class="stc-student-topbar-right"><a href="#dashboard/student/notifications" class="stc-student-top-icon" aria-label="Notifications">♢</a><a href="#dashboard/student/profile" class="stc-student-top-profile"><span>'+esc(initials)+'</span><span><strong>'+esc(name||"Student")+'</strong><small>Student account</small></span></a></div></header><main class="stc-dash-main stc-student-page-content">'+content+'<div class="stc-dash-footer"><a href="#account/change-password">Change password</a><a href="#home">Visit public website</a></div></main></section></div>';
+  }
+
 
   const adminNavGroups = [
     ["Overview", [["Overview", ""]]],
@@ -1207,7 +1223,17 @@
           content = '<div class="stc-dash-welcome"><div><span class="stc-auth-kicker">STAFF WORKSPACE</span><h2>Welcome, '+esc(name)+'</h2><p>Your workspace is configured for your assigned responsibilities.</p></div><span class="stc-dash-role">'+esc(roleNames[role]||role)+'</span></div><nav class="stc-dash-resource-nav">'+nav+'</nav><div class="stc-dash-metrics">'+cards+'</div><div class="stc-dash-grid">'+collections.slice(0,4).map(x=>simpleTable(resourceNames[x.resource]||x.resource,x.items,Object.keys(x.items[0]||{}).slice(0,4))).join("")+'</div>';
         }
       }
+      if(role==="student") {
+        showAccount(studentWorkspace(content,requestedResource,name));
+        const menu=$("#stcStudentMenuToggle"),sidebar=$("#stcStudentSidebar"),backdrop=$("#stcStudentSidebarBackdrop");
+        const closeStudentNav=()=>{sidebar?.classList.remove("is-open");backdrop?.classList.remove("is-visible");menu?.setAttribute("aria-expanded","false");};
+        menu?.addEventListener("click",()=>{const open=!sidebar?.classList.contains("is-open");sidebar?.classList.toggle("is-open",open);backdrop?.classList.toggle("is-visible",open);menu?.setAttribute("aria-expanded",String(open));});
+        $("#stcStudentSidebarClose")?.addEventListener("click",closeStudentNav);backdrop?.addEventListener("click",closeStudentNav);
+        sidebar?.querySelectorAll("a").forEach(link=>link.addEventListener("click",closeStudentNav));
+        $("#stcStudentSidebarLogout")?.addEventListener("click",()=>{clearSession();location.hash="#account/login";});
+      } else {
       showAccount('<div class="stc-dashboard"><header class="stc-dash-top"><a class="stc-auth-brand" href="#home"><img src="/assets/logo.png" alt="STC"><span>STANLEY TECH CONNECT</span></a><div class="stc-dash-top-actions"><span>'+esc(roleNames[role]||role)+'</span>'+(role==="super_admin"?'<button id="stcAdminProfileButton" class="stc-admin-profile-trigger" type="button"><span class="stc-admin-profile-mini">A</span><span>My profile</span></button>':"")+'<button id="stcLogout" type="button">Sign out</button></div></header>'+"<div id=\"stcAdminProfileModal\" class=\"stc-own-profile-modal hidden\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"stcOwnProfileTitle\"><section class=\"stc-own-profile-dialog\"><header><div><span class=\"stc-auth-kicker\">ACCOUNT SETTINGS</span><h2 id=\"stcOwnProfileTitle\">My administrator profile</h2></div><button type=\"button\" id=\"stcOwnProfileDismiss\" class=\"stc-own-profile-x\" aria-label=\"Close\">×</button></header><div id=\"stcAdminProfileBody\"><p class=\"stc-dash-empty\">Loading…</p></div></section></div>"+adminLayoutStart(role,"")+'<main class="stc-dash-main">'+content+'<div class="stc-dash-footer"><a href="#account/change-password">Change password</a><a href="#home">Visit public website</a></div></main>'+adminLayoutEnd(role)+'</div>');
+      }
       document.querySelectorAll("[data-certificate-print]").forEach(button=>button.addEventListener("click",()=>{const cert=workspaceCertificates.find(x=>String(x.id)===button.dataset.certificatePrint);if(cert)openCertificatePrint(cert);}));
       if(role==="student"&&requestedResource==="settings"){
         const box=$("#stcStudentSessions"),status=$("#stcStudentSecurityStatus");

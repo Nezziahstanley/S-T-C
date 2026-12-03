@@ -980,3 +980,29 @@
 @media(max-width:980px){.stc-student-workspace{grid-template-columns:238px minmax(0,1fr)}.stc-student-sidebar{padding-left:12px;padding-right:12px}.stc-student-page-content{padding:24px 20px}}
 @media(max-width:760px){.stc-student-workspace{display:block}.stc-student-sidebar{position:fixed;top:0;left:0;width:min(292px,86vw);height:100dvh;min-height:0;transform:translateX(-105%);transition:transform .25s ease;box-shadow:18px 0 45px rgba(0,0,0,.2)}.stc-student-sidebar.is-open{transform:translateX(0)}.stc-student-side-brand button{display:block}.stc-student-menu-toggle{display:grid;place-items:center}.stc-student-sidebar-backdrop.is-visible{position:fixed;inset:0;display:block;background:rgba(5,20,36,.48);z-index:70}.stc-student-topbar{min-height:68px;padding:10px 15px}.stc-student-top-profile>span:last-child{display:none}.stc-student-page-content{padding:20px 15px}.stc-student-topbar-left{gap:10px}}
 @media(prefers-reduced-motion:reduce){.stc-student-sidebar{transition:none}.stc-student-nav-group a{transition:none}}
+
+/* Client profile editor */
+.stc-client-profile-editor{padding:clamp(20px,3vw,32px);border:1px solid #e2eaf0;border-radius:18px;background:#fff}
+.stc-client-profile-head{display:flex;align-items:center;gap:22px;padding-bottom:24px;border-bottom:1px solid #e8eef2}
+.stc-client-avatar{width:104px;height:104px;flex:0 0 104px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#e8f4f8;color:#087fa9;font-size:2.1rem;font-weight:800;border:4px solid #f2f7fa}
+.stc-client-avatar img{width:100%;height:100%;object-fit:cover}
+.stc-client-profile-head h3{margin:5px 0;font-size:1.2rem;color:#172b3a}
+.stc-client-profile-head p{margin:5px 0 12px;color:#637484;font-size:.9rem}
+.stc-client-upload-button{display:inline-flex;align-items:center;justify-content:center;padding:9px 15px;border-radius:8px;background:#087fa9;color:#fff;font-weight:700;font-size:.85rem;cursor:pointer}
+.stc-client-upload-button input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.stc-client-profile-progress{padding:20px 0;border-bottom:1px solid #e8eef2}
+.stc-client-profile-progress>div:first-child{display:flex;justify-content:space-between;gap:12px;color:#31485a;font-size:.9rem}
+.stc-client-progress-track{height:8px;margin:10px 0;border-radius:99px;background:#eaf0f4;overflow:hidden}
+.stc-client-progress-track i{display:block;height:100%;border-radius:inherit;background:#0b91ad}
+.stc-client-profile-progress small,.stc-client-form-grid label small{color:#718292;font-size:.78rem}
+.stc-client-profile-form{padding-top:22px}
+.stc-client-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.stc-client-form-grid label{display:flex;flex-direction:column;gap:7px;color:#33495a;font-size:.88rem;font-weight:650}
+.stc-client-form-grid input{width:100%;min-height:45px;padding:10px 12px;border:1px solid #d8e2e9;border-radius:9px;background:#fff;color:#1e3445;font:inherit}
+.stc-client-form-grid input:focus{outline:3px solid #d7eff5;border-color:#168eaa}
+.stc-client-form-grid input:disabled{background:#f3f6f8;color:#6d7c88}
+.stc-client-profile-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:22px}
+.stc-client-profile-actions .stc-admin-edit-button{border:0;cursor:pointer}
+.stc-client-profile-actions button:disabled{opacity:.65;cursor:wait}
+.stc-client-profile-editor .stc-account-status{margin:8px 0 0}
+@media(max-width:640px){.stc-client-profile-head{align-items:flex-start;gap:14px}.stc-client-avatar{width:76px;height:76px;flex-basis:76px}.stc-client-form-grid{grid-template-columns:1fr}.stc-client-profile-editor{padding:18px}}

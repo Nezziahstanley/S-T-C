@@ -743,3 +743,25 @@
 .stc-student-learning-empty p{margin:0;color:#6c7b8e;font-size:.88rem;line-height:1.6}
 @media(max-width:760px){.stc-student-learning-grid{grid-template-columns:1fr}.stc-student-learning-card dl{grid-template-columns:1fr 1fr}.stc-student-learning-materials{padding:16px}}
 @media(max-width:480px){.stc-student-learning-card dl{grid-template-columns:1fr}.stc-student-learning-empty{flex-direction:column}}
+
+
+/* Student SIWES / Industrial Training workspace */
+.stc-student-siwes-records{display:grid;gap:15px;margin-top:16px}
+.stc-student-siwes-record{padding:21px;border:1px solid #e1e8f0;border-radius:16px;background:#fff;box-shadow:0 8px 24px rgba(16,42,72,.04)}
+.stc-student-siwes-record h3{margin:13px 0;color:#173452;font-size:1.08rem}
+.stc-student-siwes-record dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin:18px 0;padding:16px 0;border-top:1px solid #edf1f5;border-bottom:1px solid #edf1f5}
+.stc-student-siwes-record dl div{min-width:0}
+.stc-student-siwes-record dt{font-size:.74rem;color:#8491a2;margin-bottom:5px}
+.stc-student-siwes-record dd{margin:0;color:#263e59;font-size:.87rem;font-weight:700;overflow-wrap:anywhere}
+.stc-student-siwes-note{margin:0;color:#64758a;font-size:.88rem;line-height:1.6}
+.stc-student-siwes-apply{display:inline-block;margin-top:12px;color:#087fa9;font-weight:750;text-decoration:none}
+.stc-student-siwes-apply:hover{text-decoration:underline}
+.stc-student-siwes-guide{margin:22px 0;padding:22px}
+.stc-student-siwes-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:18px}
+.stc-student-siwes-steps article{padding:17px;border:1px solid #e5ebf2;border-radius:13px;background:#fbfdff}
+.stc-student-siwes-steps article>span{display:grid;place-items:center;width:32px;height:32px;margin-bottom:12px;border-radius:10px;background:#eaf3f8;color:#087fa9;font-weight:800;font-size:.78rem}
+.stc-student-siwes-steps strong{display:block;color:#1d3956;font-size:.9rem}
+.stc-student-siwes-steps p{margin:7px 0 0;color:#6b7b8e;font-size:.82rem;line-height:1.55}
+@media(max-width:900px){.stc-student-siwes-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.stc-student-siwes-record,.stc-student-siwes-guide{padding:16px}.stc-student-siwes-record dl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.stc-student-siwes-steps,.stc-student-siwes-record dl{grid-template-columns:1fr}}

@@ -1239,11 +1239,24 @@
       showAccount('<div class="stc-certificate-verify-page"><a class="stc-auth-brand" href="#home"><img src="/assets/logo.png" alt="STC"><span>STANLEY TECH CONNECT</span></a><section class="stc-certificate-verify-card is-invalid"><span class="stc-certificate-verify-cross">!</span><span class="stc-auth-kicker">OFFICIAL STC REGISTER</span><h1>Certificate not verified</h1><p class="stc-certificate-verify-subtitle">No active issued certificate matches the number supplied. Check the number and try again, or contact STC support.</p><div class="stc-certificate-verify-number">'+esc(safeNumber)+'</div><a class="stc-auth-submit stc-auth-link-button" href="#page/contact">Contact STC</a></section></div>');
     }
   }
+  async function handleStudentPaymentReturn(reference) {
+    const safeReference=String(reference||"").trim();
+    showAccount('<div class="stc-certificate-verify-page"><section class="stc-certificate-verify-loading"><span class="stc-auth-kicker">STC STUDENT PAYMENTS</span><h1>Confirming your payment</h1><p>Checking the transaction with Paystack. Please wait…</p></section></div>');
+    try{
+      if(!safeReference)throw new Error("Paystack did not return a transaction reference.");
+      const result=await request("/api/student/payments/verify?reference="+encodeURIComponent(safeReference));
+      window.alert(result.message||"Payment confirmed successfully.");
+      window.location.replace("/#dashboard/student/payments");
+    }catch(error){
+      showAccount('<div class="stc-certificate-verify-page"><section class="stc-certificate-verify-card is-invalid"><span class="stc-certificate-verify-cross">!</span><span class="stc-auth-kicker">STC STUDENT PAYMENTS</span><h1>Payment not confirmed</h1><p class="stc-certificate-verify-subtitle">'+esc(error.message||"We could not verify this payment yet.")+'</p><p>Do not make another payment immediately. Check your payment history or contact STC Finance with your transaction reference.</p><div class="stc-certificate-verify-number">'+esc(safeReference||"Reference not supplied")+'</div><a class="stc-auth-submit stc-auth-link-button" href="/#dashboard/student/payments">Return to payments</a></section></div>');
+    }
+  }
   function render() {
     const hash = location.hash || "";
     const query = new URLSearchParams(location.search);
     const awardNumber = query.get("award");
     if (awardNumber) return renderAwardVerification(awardNumber);
+    if (query.get("student-payment") === "verify") return handleStudentPaymentReturn(query.get("reference"));
     const verifyNumber = query.get("verify");
     if (verifyNumber) return renderCertificateVerification(verifyNumber);
     const queryReset = query.get("password-reset") === "1";

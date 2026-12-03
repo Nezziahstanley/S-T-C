@@ -765,3 +765,32 @@
 @media(max-width:900px){.stc-student-siwes-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.stc-student-siwes-record,.stc-student-siwes-guide{padding:16px}.stc-student-siwes-record dl{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.stc-student-siwes-steps,.stc-student-siwes-record dl{grid-template-columns:1fr}}
+
+
+/* Student certificate centre */
+.stc-student-certificate-intro{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:20px 0;padding:24px 26px;border:1px solid #e1e8f0;border-radius:17px;background:linear-gradient(120deg,#fff 0%,#f7fafd 100%)}
+.stc-student-certificate-intro h3{margin:8px 0;color:#173452;font-size:1.15rem}
+.stc-student-certificate-intro p{max-width:700px;margin:0;color:#68798d;font-size:.9rem;line-height:1.65}
+.stc-student-certificate-seal{display:grid;place-content:center;flex:0 0 94px;width:94px;height:94px;border:2px solid #c5a15a;border-radius:50%;background:#102c54;color:#fff;text-align:center;font:700 22px Georgia,serif;box-shadow:inset 0 0 0 5px #102c54,inset 0 0 0 6px #c5a15a}
+.stc-student-certificate-seal small{font:700 6px Arial,sans-serif;letter-spacing:1px;color:#e8d7ad;margin-top:4px}
+.stc-student-certificate-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:18px 0}
+.stc-student-certificate-card{min-width:0;padding:21px;border:1px solid #dfe7f0;border-radius:16px;background:#fff;box-shadow:0 8px 24px rgba(16,42,72,.045)}
+.stc-student-certificate-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.stc-student-certificate-emblem{display:grid;place-items:center;width:43px;height:43px;border-radius:13px;background:#102c54;color:#d9bd78;font:700 13px Georgia,serif;letter-spacing:1px}
+.stc-student-certificate-status{padding:6px 10px;border-radius:30px;background:#eaf6ef;color:#24734b;font-size:.72rem;font-weight:750}
+.stc-student-certificate-card h3{margin:8px 0 5px;color:#173452;font-size:1.08rem}
+.stc-student-certificate-programme{margin:0;color:#68798d;font-size:.88rem}
+.stc-student-certificate-card dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:17px 0;padding:15px 0;border-top:1px solid #edf1f5;border-bottom:1px solid #edf1f5}
+.stc-student-certificate-card dl div{min-width:0}
+.stc-student-certificate-card dt{margin-bottom:5px;color:#8794a5;font-size:.72rem}
+.stc-student-certificate-card dd{margin:0;color:#263e59;font-size:.82rem;font-weight:700;overflow-wrap:anywhere}
+.stc-student-certificate-description{margin:0 0 15px;color:#68798d;font-size:.84rem;line-height:1.6}
+.stc-student-certificate-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.stc-student-certificate-actions .stc-certificate-open{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.stc-student-certificate-verify{color:#087fa9;font-size:.82rem;font-weight:750;text-decoration:none}
+.stc-student-certificate-verify:hover{text-decoration:underline}
+.stc-student-certificate-empty{margin:18px 0;padding:10px}
+.stc-student-certificate-cta{display:inline-block;margin-top:10px;color:#087fa9;font-weight:750;text-decoration:none}
+.stc-student-certificate-help{margin:20px 0;padding:20px}
+@media(max-width:760px){.stc-student-certificate-grid{grid-template-columns:1fr}.stc-student-certificate-intro{padding:19px}}
+@media(max-width:480px){.stc-student-certificate-intro{align-items:flex-start}.stc-student-certificate-seal{flex-basis:72px;width:72px;height:72px;font-size:18px}.stc-student-certificate-card{padding:16px}.stc-student-certificate-card dl{grid-template-columns:1fr}}

@@ -1179,10 +1179,28 @@
       showAccount('<div class="stc-auth-card stc-dashboard-error"><span class="stc-auth-kicker">WORKSPACE UNAVAILABLE</span><h2>'+(expired?'Your session has expired':'Your sign-in was successful, but the dashboard could not finish loading')+'</h2><p>'+esc(error.message)+'</p>'+(expired?'<a class="stc-auth-submit stc-auth-link-button" href="#account/login">Sign in again</a>':'<a class="stc-auth-submit stc-auth-link-button" href="#dashboard">Try loading dashboard again</a>')+'</div>');
     }
   }
+  async function renderCertificateVerification(number) {
+    const safeNumber=String(number||"").trim();
+    if(!safeNumber||safeNumber.length>100){
+      showAccount(shell('<span class="stc-auth-kicker">CREDENTIAL VERIFICATION</span><h2>Certificate number required</h2><p>Open the verification link supplied with the STC certificate.</p><a class="stc-auth-submit stc-auth-link-button" href="#home">Return to STC website</a>','Verify STC certificate'));
+      return;
+    }
+    showAccount('<div class="stc-certificate-verify-page"><a class="stc-auth-brand" href="#home"><img src="/assets/logo.png" alt="STC"><span>STANLEY TECH CONNECT</span></a><div class="stc-certificate-verify-loading"><span class="stc-auth-kicker">SECURE CREDENTIAL CHECK</span><h1>Verifying certificate</h1><p>Checking the official STC certificate register…</p></div></div>');
+    try{
+      const result=await request("/api/public/certificates/"+encodeURIComponent(safeNumber));
+      const c=result.certificate||{};
+      showAccount('<div class="stc-certificate-verify-page"><a class="stc-auth-brand" href="#home"><img src="/assets/logo.png" alt="STC"><span>STANLEY TECH CONNECT</span></a><section class="stc-certificate-verify-card"><span class="stc-certificate-verify-check">✓</span><span class="stc-auth-kicker">OFFICIAL STC REGISTER</span><h1>Certificate verified</h1><p class="stc-certificate-verify-subtitle">This certificate number matches an active record in the Stanley Tech Connect register.</p><dl><div><dt>Certificate number</dt><dd>'+esc(c.certificate_number||safeNumber)+'</dd></div><div><dt>Certificate title</dt><dd>'+esc(c.certificate_title||"STC Certificate")+'</dd></div><div><dt>Recipient</dt><dd>'+esc(c.recipient_name||"Not recorded")+'</dd></div><div><dt>Programme / service</dt><dd>'+esc(c.programme||c.service_name||"Not recorded")+'</dd></div><div><dt>Date issued</dt><dd>'+esc(c.issued_at?new Date(c.issued_at).toLocaleDateString("en",{day:"numeric",month:"long",year:"numeric"}):"Not recorded")+'</dd></div><div><dt>Authorised by</dt><dd>'+esc(c.signer_name||"Stanley Tech Connect")+(c.signer_title?" · "+esc(c.signer_title):"")+'</dd></div></dl><p class="stc-certificate-verify-disclaimer">Verification confirms the certificate record and its current issued status. It does not independently confirm the identity of the person presenting it.</p><a class="stc-auth-submit stc-auth-link-button" href="#home">Visit STC website</a></section></div>');
+    }catch(error){
+      showAccount('<div class="stc-certificate-verify-page"><a class="stc-auth-brand" href="#home"><img src="/assets/logo.png" alt="STC"><span>STANLEY TECH CONNECT</span></a><section class="stc-certificate-verify-card is-invalid"><span class="stc-certificate-verify-cross">!</span><span class="stc-auth-kicker">OFFICIAL STC REGISTER</span><h1>Certificate not verified</h1><p class="stc-certificate-verify-subtitle">No active issued certificate matches the number supplied. Check the number and try again, or contact STC support.</p><div class="stc-certificate-verify-number">'+esc(safeNumber)+'</div><a class="stc-auth-submit stc-auth-link-button" href="#page/contact">Contact STC</a></section></div>');
+    }
+  }
   function render() {
     const hash = location.hash || "";
-    const queryReset = new URLSearchParams(location.search).get("password-reset") === "1";
-    if (queryReset || new URLSearchParams(location.search).has("token")) return renderReset();
+    const query = new URLSearchParams(location.search);
+    const verifyNumber = query.get("verify");
+    if (verifyNumber) return renderCertificateVerification(verifyNumber);
+    const queryReset = query.get("password-reset") === "1";
+    if (queryReset || query.has("token")) return renderReset();
     if (hash === "#account/login") return renderLogin();
     if (hash === "#account/register") return renderRegister();
     if (hash === "#account/forgot-password") return renderForgot();

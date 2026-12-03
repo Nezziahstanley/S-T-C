@@ -1071,3 +1071,19 @@
 .stc-client-quote-decline{padding:10px 15px;border:1px solid #d9e2e8;border-radius:8px;background:#fff;color:#8b3b3b;font-weight:700;cursor:pointer}
 .stc-client-quote-feedback{min-height:1.2em;margin:10px 0 0;color:#24724f;font-size:.82rem}
 @media(max-width:850px){.stc-client-quote-grid{grid-template-columns:1fr}}
+
+/* Client invoice centre */
+.stc-client-invoice-list{display:grid;grid-template-columns:1fr;gap:16px;margin-top:18px}
+.stc-client-invoice-card{padding:22px;border:1px solid #dfe8ee;border-radius:15px;background:#fff;box-shadow:0 5px 18px rgba(22,48,66,.04)}
+.stc-client-invoice-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
+.stc-client-invoice-head h3{margin:6px 0 0;color:#19364a;font-size:1.05rem}
+.stc-client-invoice-amount{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0;padding:16px 0;border-top:1px solid #edf1f4;border-bottom:1px solid #edf1f4}
+.stc-client-invoice-amount>div{display:flex;flex-direction:column;gap:6px;min-width:0}
+.stc-client-invoice-amount small{color:#738391;font-size:.75rem}
+.stc-client-invoice-amount strong{color:#294252;font-size:.94rem;overflow-wrap:anywhere}
+.stc-client-invoice-amount>div:last-child strong{color:#087e9a}
+.stc-client-invoice-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.stc-client-invoice-actions button{cursor:pointer}
+.stc-client-invoice-actions button:disabled{opacity:.6;cursor:wait}
+.stc-client-invoice-feedback{min-height:1.2em;margin:10px 0 0;color:#a34b32;font-size:.83rem}
+@media(max-width:640px){.stc-client-invoice-card{padding:17px}.stc-client-invoice-head{flex-direction:column}.stc-client-invoice-amount{grid-template-columns:1fr 1fr}.stc-client-invoice-amount>div:first-child{grid-column:1/-1}}

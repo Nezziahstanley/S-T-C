@@ -705,6 +705,7 @@ app.get("/api/client/dashboard", requireUser, async (req, res) => {
   const uid = req.user.id;
   const results = await Promise.all([
     db.from("stc_profiles").select("full_name,phone,company,account_type,institution,department,study_level,student_number,avatar_key").eq("user_id", uid).maybeSingle(),
+    db.from("stc_enquiries").select("id,name,email,phone,service,subject,message,status,created_at").eq("email", String(req.user.email||"").toLowerCase()).order("created_at", { ascending: false }).limit(100),
     db.from("stc_projects").select("id,project_reference,title,description,service,status,progress,start_date,due_date,priority,budget_amount,currency,project_manager,assigned_team,deliverables,created_at,updated_at").eq("client_user_id", uid).order("created_at", { ascending: false }),
     db.from("stc_quotes").select("*").eq("client_user_id", uid).order("created_at", { ascending: false }),
     db.from("stc_invoices").select("*").eq("client_user_id", uid).order("created_at", { ascending: false }),
@@ -715,7 +716,7 @@ app.get("/api/client/dashboard", requireUser, async (req, res) => {
   ]);
   const error = results.find(item => item.error)?.error;
   if (error) return sendError(res, error, 500);
-  const [profile, projects, quotes, invoices, payments, tickets, notifications, enrollments] = results;
+  const [profile, enquiries, projects, quotes, invoices, payments, tickets, notifications, enrollments] = results;
   const [certificates, awards] = await Promise.all([
     db.from("stc_certificates").select("*").eq("user_id", uid).eq("status", "issued").order("issued_at", { ascending: false }),
     db.from("stc_awards").select("*").eq("user_id", uid).eq("status", "issued").order("issued_at", { ascending: false })
@@ -729,7 +730,7 @@ app.get("/api/client/dashboard", requireUser, async (req, res) => {
   })));
   const signedAwards = await Promise.all((awards.data || []).map(async item => ({ ...item, signature_url: item.signature_key ? (await db.storage.from("stc-private-files").createSignedUrl(item.signature_key, 600)).data?.signedUrl || null : null })));
   res.json({
-    profile: profile.data || {}, projects: projects.data || [], quotes: quotes.data || [],
+    profile: profile.data || {}, enquiries: enquiries.data || [], projects: projects.data || [], quotes: quotes.data || [],
     invoices: invoices.data || [], payments: payments.data || [],
     tickets: tickets.data || [], notifications: notifications.data || [], enrollments: enrollments.data || [],
     certificates: signedCertificates, awards: signedAwards, avatar_url: avatarUrl
@@ -747,6 +748,27 @@ app.patch("/api/client/profile", requireUser, async (req, res) => {
   if (error) return sendError(res, error, 500);
   res.json({ message: "Profile updated." });
 });
+app.post("/api/client/requests", requireUser, async (req, res) => {
+  const service=clean(req.body?.service),subject=clean(req.body?.subject),message=clean(req.body?.message);
+  const phone=clean(req.body?.phone);
+  const institution=clean(req.body?.institution),department=clean(req.body?.department),studyLevel=clean(req.body?.study_level);
+  if(!service||!subject||!message||service.length>120||subject.length>180||message.length>4000||phone.length>40)return res.status(400).json({error:"Complete the required service request fields."});
+  const needsAcademic=/siwes|industrial\s*training|\bIT\b/i.test(service);
+  if(needsAcademic&&(!institution||!department||!studyLevel))return res.status(400).json({error:"Institution, department and study level are required for SIWES or Industrial Training applications."});
+  const {data:profile}=await db.from("stc_profiles").select("full_name,phone").eq("user_id",req.user.id).maybeSingle();
+  const fullName=clean(profile?.full_name||req.user.name||"STC Client");
+  const applicantPhone=phone||clean(profile?.phone);
+  const details=[message,needsAcademic?"\n\nAcademic information:\nInstitution: "+institution+"\nDepartment: "+department+"\nStudy level: "+studyLevel:""].join("");
+  const {data,error}=await db.from("stc_enquiries").insert({
+    name:fullName,email:String(req.user.email||"").toLowerCase(),phone:applicantPhone||null,
+    service,subject,message:details
+  }).select("id,service,subject,status,created_at").single();
+  if(error)return sendError(res,error,500);
+  try{await sendStcEmail({to:adminEmail||"stanleytechconnect@gmail.com",subject:"New client service request: "+subject,text:["New authenticated client service request","","Reference: "+data.id,"Client: "+fullName,"Email: "+req.user.email,"Phone: "+(applicantPhone||"Not provided"),"Service: "+service,"Subject: "+subject,"","Request:",details].join("\n"),replyTo:req.user.email});}
+  catch(emailError){console.error("STC client request notification failed:",emailError.message);}
+  res.status(201).json({message:"Your service request has been submitted.",request:data});
+});
+
 app.post("/api/client/tickets", requireUser, async (req, res) => {
   const subject = clean(req.body?.subject);
   const message = clean(req.body?.message);

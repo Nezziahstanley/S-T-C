@@ -168,6 +168,22 @@
   }
 
 
+  const clientNavGroups = [
+    ["WORKSPACE", [["Overview","","⌂"],["My Profile","profile","◉"],["My Projects","projects","▣"],["Service Requests","requests","✦"]]],
+    ["FINANCIAL", [["Quotes & Proposals","quotes","▤"],["Invoices","invoices","▧"],["Payments & Receipts","payments","₦"]]],
+    ["ACCOUNT", [["Support & Helpdesk","support","?"],["Notifications","notifications","♢"],["Settings & Security","settings","⚙"]]]
+  ];
+  function clientSidebar(active) {
+    return '<div class="stc-student-side-brand"><a href="#dashboard/client"><img src="/assets/logo.png" alt="STC"><span><strong>STANLEY TECH</strong><small>CONNECT</small></span></a><button type="button" id="stcClientSidebarClose" aria-label="Close navigation">×</button></div><div class="stc-student-side-label">CLIENT PORTAL</div>' +
+      clientNavGroups.map(([group,links])=>'<section class="stc-student-nav-group"><h3>'+esc(group)+'</h3>'+links.map(([label,path,icon])=>'<a href="#dashboard/client'+(path?'/'+path:'')+'"'+(path===active?' aria-current="page" class="is-active"':'')+'><span class="stc-student-nav-icon" aria-hidden="true">'+icon+'</span><span>'+esc(label)+'</span></a>').join("")+'</section>').join("") +
+      '<div class="stc-student-sidebar-help"><span>NEED A HAND?</span><strong>We’re here to help.</strong><a href="#dashboard/client/support">Visit support →</a></div><button type="button" class="stc-student-signout" id="stcClientSidebarLogout"><span aria-hidden="true">↪</span> Sign out</button>';
+  }
+  function clientWorkspace(content, active, name) {
+    const initials=String(name||"Client").trim().split(/\\s+/).map(part=>part[0]).slice(0,2).join("").toUpperCase();
+    const titles={"":"Overview",profile:"My Profile",projects:"My Projects",requests:"Service Requests",quotes:"Quotes & Proposals",invoices:"Invoices",payments:"Payments & Receipts",support:"Support & Helpdesk",notifications:"Notifications",settings:"Settings & Security"};
+    return '<div class="stc-student-workspace stc-client-workspace"><div class="stc-student-sidebar-backdrop" id="stcClientSidebarBackdrop"></div><aside class="stc-student-sidebar" id="stcClientSidebar">'+clientSidebar(active)+'</aside><section class="stc-student-main-column"><header class="stc-student-topbar"><div class="stc-student-topbar-left"><button type="button" class="stc-student-menu-toggle" id="stcClientMenuToggle" aria-label="Open navigation" aria-controls="stcClientSidebar" aria-expanded="false">☰</button><div><span>CLIENT WORKSPACE</span><strong>'+esc(titles[active]||"Client workspace")+'</strong></div></div><div class="stc-student-topbar-right"><a href="#dashboard/client/notifications" class="stc-student-top-icon" aria-label="Notifications">♢</a><a href="#dashboard/client/profile" class="stc-student-top-profile"><span>'+esc(initials)+'</span><span><strong>'+esc(name||"Client")+'</strong><small>Client account</small></span></a></div></header><main class="stc-dash-main stc-student-page-content">'+content+'<div class="stc-dash-footer"><a href="#account/change-password">Change password</a><a href="#home">Visit public website</a></div></main></section></div>';
+  }
+
   const adminNavGroups = [
     ["Overview", [["Overview", ""]]],
     ["People & learning", [["Staff & permissions","staff"],["User profiles","profiles"],["Student management","students"],["Client management","clients"],["Training enrolments","enrollments"],["Certificates","certificates"],["Awards","awards"]]],
@@ -1186,7 +1202,24 @@
       } else if (role === "client") {
         const data = await request("/api/client/dashboard");
         workspaceCertificates=data.certificates||[];
-        content = '<div class="stc-dash-welcome"><div><span class="stc-auth-kicker">CLIENT WORKSPACE</span><h2>Welcome, '+esc(name)+'</h2><p>Keep track of your STC projects, service requests and payments.</p></div><span class="stc-dash-role">CLIENT</span></div><div class="stc-dash-metrics">'+metric("Projects",data.projects.length)+metric("Quotes",data.quotes.length)+metric("Invoices",data.invoices.length)+metric("Open support",data.tickets.filter(x=>x.status!=="closed").length)+'</div><div class="stc-dash-grid">'+simpleTable("My projects",data.projects,["title","service","status","progress"])+simpleTable("My quotes",data.quotes,["reference","title","amount","status"])+simpleTable("My invoices",data.invoices,["reference","description","amount","status"])+simpleTable("Support requests",data.tickets,["subject","priority","status","created_at"])+certificateWorkspaceCards(workspaceCertificates)+'</div>';
+        const clientMoney=value=>new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:2}).format(Number(value)||0);
+        const openInvoices=data.invoices.filter(x=>!["paid","cancelled"].includes(String(x.status||"").toLowerCase()));
+        const unread=data.notifications.filter(x=>!x.read_at).length;
+        const overview='<div class="stc-dash-welcome"><div><span class="stc-auth-kicker">YOUR STC BUSINESS SPACE</span><h2>Welcome, '+esc(name)+'</h2><p>Track your projects, service requests, proposals, invoices and support in one place.</p></div><span class="stc-dash-role">CLIENT</span></div><div class="stc-dash-metrics">'+metric("My projects",data.projects.length)+metric("Pending quotes",data.quotes.filter(x=>["pending","sent","draft"].includes(String(x.status||"").toLowerCase())).length)+metric("Open invoices",openInvoices.length)+metric("Unread notifications",unread)+'</div><div class="stc-dash-grid">'+simpleTable("Recent projects",data.projects,["project_reference","title","service","status"])+simpleTable("Recent quotes",data.quotes,["reference","title","amount","status"])+simpleTable("Recent invoices",data.invoices,["reference","description","amount","status"])+simpleTable("Support requests",data.tickets,["subject","priority","status","created_at"])+'</div>'+certificateWorkspaceCards(workspaceCertificates);
+        const profile=data.profile||{};
+        const details=(title,rows)=>'<section class="stc-dash-panel"><h3>'+title+'</h3><div class="stc-client-profile-grid">'+rows.map(([label,value])=>'<div><small>'+esc(label)+'</small><strong>'+esc(value||"Not provided")+'</strong></div>').join("")+'</div></section>';
+        const pages={
+          profile:'<div class="stc-dash-welcome"><div><span class="stc-auth-kicker">ACCOUNT DETAILS</span><h2>My Profile</h2><p>Your contact and business information associated with STC.</p></div></div>'+details("Personal information",[["Full name",profile.full_name],["Phone",profile.phone],["Email",me.user?.email]])+details("Business information",[["Company / Organisation",profile.company],["Account type",profile.account_type]]),
+          projects:'<div class="stc-dash-welcome"><div><span class="stc-auth-kicker">PROJECT TRACKER</span><h2>My Projects</h2><p>Follow the status and progress of projects assigned to your account.</p></div></div>'+simpleTable("All my projects",data.projects,["project_reference","title","service","status","progress","start_date","due_date"]),
+          requests:'<div class="stc-dash-welcome"><div><span class="stc-auth-kicker">SERVICE CENTRE</span><h2>Service Requests</h2><p>Requests you submit through STC service pages will be reviewed by our team. Their progress will be reflected here when linked to your client account.</p></div></div><section class="stc-dash-panel"><h3>Submit a new request</h3><p>Visit the <a href="#page/services">STC services page</a>, open the service you need and select Apply for this service. The service name is attached automatically.</p></section>',
+          quotes:'<div class="stc-dash-welcome"><div><span class="stc-auth-kicker">PROPOSALS & PRICING</span><h2>Quotes & Proposals</h2><p>Review estimates and proposals prepared for your STC projects.</p></div></div>'+simpleTable("My quotes",data.quotes,["reference","title","description","amount","currency","status","created_at"]),
+          invoices:'<div class="stc-dash-welcome"><div><span class="stc-auth-kicker">BILLING CENTRE</span><h2>Invoices</h2><p>Review your invoices and outstanding balances.</p></div></div>'+simpleTable("My invoices",data.invoices,["reference","description","amount","currency","due_date","status"]),
+          payments:'<div class="stc-dash-welcome"><div><span class="stc-auth-kicker">PAYMENT HISTORY</span><h2>Payments & Receipts</h2><p>Track online payments and bank-transfer receipts submitted for verification.</p></div></div>'+simpleTable("My payments",data.payments,["reference","amount","currency","method","status","transaction_reference","created_at"]),
+          support:'<div class="stc-dash-welcome"><div><span class="stc-auth-kicker">CLIENT CARE</span><h2>Support & Helpdesk</h2><p>Review support requests and contact the STC team.</p></div></div>'+simpleTable("My support tickets",data.tickets,["subject","priority","status","created_at"]),
+          notifications:'<div class="stc-dash-welcome"><div><span class="stc-auth-kicker">ACCOUNT UPDATES</span><h2>Notifications</h2><p>You have '+unread+' unread notification(s).</p></div></div>'+simpleTable("Recent notifications",data.notifications,["title","body","created_at","read_at"]),
+          settings:'<div class="stc-dash-welcome"><div><span class="stc-auth-kicker">SECURITY & PREFERENCES</span><h2>Settings & Security</h2><p>Manage your sign-in security and account access.</p></div></div><section class="stc-dash-panel"><h3>Account security</h3><p>Update your password and review your account access using the secure account settings.</p><a class="stc-admin-edit-button" href="#account/change-password">Change password</a></section>'
+        };
+        content=requestedResource?(pages[requestedResource]||overview):overview;
       } else {
         const resources = allowedResources;
         let overview = null;
@@ -1231,6 +1264,14 @@
         $("#stcStudentSidebarClose")?.addEventListener("click",closeStudentNav);backdrop?.addEventListener("click",closeStudentNav);
         sidebar?.querySelectorAll("a").forEach(link=>link.addEventListener("click",closeStudentNav));
         $("#stcStudentSidebarLogout")?.addEventListener("click",()=>{clearSession();location.hash="#account/login";});
+      } else if(role==="client") {
+        showAccount(clientWorkspace(content,requestedResource,name));
+        const menu=$("#stcClientMenuToggle"),sidebar=$("#stcClientSidebar"),backdrop=$("#stcClientSidebarBackdrop");
+        const closeClientNav=()=>{sidebar?.classList.remove("is-open");backdrop?.classList.remove("is-visible");menu?.setAttribute("aria-expanded","false");};
+        menu?.addEventListener("click",()=>{const open=!sidebar?.classList.contains("is-open");sidebar?.classList.toggle("is-open",open);backdrop?.classList.toggle("is-visible",open);menu?.setAttribute("aria-expanded",String(open));});
+        $("#stcClientSidebarClose")?.addEventListener("click",closeClientNav);backdrop?.addEventListener("click",closeClientNav);
+        sidebar?.querySelectorAll("a").forEach(link=>link.addEventListener("click",closeClientNav));
+        $("#stcClientSidebarLogout")?.addEventListener("click",()=>{clearSession();location.hash="#account/login";});
       } else {
       showAccount('<div class="stc-dashboard"><header class="stc-dash-top"><a class="stc-auth-brand" href="#home"><img src="/assets/logo.png" alt="STC"><span>STANLEY TECH CONNECT</span></a><div class="stc-dash-top-actions"><span>'+esc(roleNames[role]||role)+'</span>'+(role==="super_admin"?'<button id="stcAdminProfileButton" class="stc-admin-profile-trigger" type="button"><span class="stc-admin-profile-mini">A</span><span>My profile</span></button>':"")+'<button id="stcLogout" type="button">Sign out</button></div></header>'+"<div id=\"stcAdminProfileModal\" class=\"stc-own-profile-modal hidden\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"stcOwnProfileTitle\"><section class=\"stc-own-profile-dialog\"><header><div><span class=\"stc-auth-kicker\">ACCOUNT SETTINGS</span><h2 id=\"stcOwnProfileTitle\">My administrator profile</h2></div><button type=\"button\" id=\"stcOwnProfileDismiss\" class=\"stc-own-profile-x\" aria-label=\"Close\">×</button></header><div id=\"stcAdminProfileBody\"><p class=\"stc-dash-empty\">Loading…</p></div></section></div>"+adminLayoutStart(role,"")+'<main class="stc-dash-main">'+content+'<div class="stc-dash-footer"><a href="#account/change-password">Change password</a><a href="#home">Visit public website</a></div></main>'+adminLayoutEnd(role)+'</div>');
       }

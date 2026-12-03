@@ -786,18 +786,27 @@ app.post("/api/client/quotes/:id/decision", requireUser, async (req,res) => {
 app.post("/api/client/tickets", requireUser, async (req, res) => {
   const subject = clean(req.body?.subject);
   const message = clean(req.body?.message);
+  const category = ["general","project","service","billing","technical","account"].includes(req.body?.category) ? req.body.category : "general";
   const priority = ["low", "normal", "high"].includes(req.body?.priority) ? req.body.priority : "normal";
   if (!subject || !message || subject.length > 180 || message.length > 4000) {
     return res.status(400).json({ error: "Enter a subject and message." });
   }
   const { data, error } = await db.from("stc_tickets")
-    .insert({ client_user_id: req.user.id, subject, message, priority }).select("id").single();
+    .insert({ client_user_id: req.user.id, subject, message, category, priority }).select("id,subject,status,priority,category,created_at").single();
   if (error) return sendError(res, error, 500);
   const { error: messageError } = await db.from("stc_messages").insert({
     ticket_id: data.id, sender_user_id: req.user.id, message
   });
   if (messageError) console.error("Ticket first message:", messageError.message);
-  res.status(201).json({ message: "Support ticket created.", id: data.id });
+  try {
+    await sendStcEmail({
+      to: adminEmail || "stanleytechconnect@gmail.com",
+      subject: "New client support ticket #" + data.id + ": " + subject,
+      text: ["A new support ticket was submitted through the STC client workspace.","","Ticket: #" + data.id,"Client: " + (req.user.name || req.user.email),"Email: " + req.user.email,"Category: " + category,"Priority: " + priority,"","Message:",message].join("\n"),
+      replyTo: req.user.email
+    });
+  } catch (emailError) { console.error("STC support ticket notification failed:", emailError.message); }
+  res.status(201).json({ message: "Support ticket created. STC has been notified.", id: data.id, ticket: data });
 });
 app.get("/api/client/tickets/:id/messages", requireUser, async (req, res) => {
   const id = Number(req.params.id);
@@ -812,15 +821,24 @@ app.get("/api/client/tickets/:id/messages", requireUser, async (req, res) => {
 app.post("/api/client/tickets/:id/messages", requireUser, async (req, res) => {
   const id = Number(req.params.id);
   const message = clean(req.body?.message);
-  if (!message || message.length > 4000) return res.status(400).json({ error: "Enter a message." });
-  const { data: ticket } = await db.from("stc_tickets").select("id,status")
+  if (!Number.isSafeInteger(id) || id < 1 || !message || message.length > 4000) return res.status(400).json({ error: "Enter a valid ticket message." });
+  const { data: ticket } = await db.from("stc_tickets").select("id,status,subject")
     .eq("id", id).eq("client_user_id", req.user.id).maybeSingle();
   if (!ticket || ticket.status === "closed") return res.status(404).json({ error: "Ticket unavailable or closed." });
   const { error } = await db.from("stc_messages").insert({
     ticket_id: id, sender_user_id: req.user.id, message
   });
   if (error) return sendError(res, error, 500);
-  res.status(201).json({ message: "Reply sent." });
+  await db.from("stc_tickets").update({ updated_at: new Date().toISOString() }).eq("id", id).eq("client_user_id", req.user.id);
+  try {
+    await sendStcEmail({
+      to: adminEmail || "stanleytechconnect@gmail.com",
+      subject: "Client replied to support ticket #" + id,
+      text: ["A client has replied to a support ticket.","","Ticket: #" + id,"Subject: " + ticket.subject,"Client: " + (req.user.name || req.user.email),"Email: " + req.user.email,"","Reply:",message].join("\n"),
+      replyTo: req.user.email
+    });
+  } catch (emailError) { console.error("STC support reply notification failed:", emailError.message); }
+  res.status(201).json({ message: "Reply sent. STC has been notified." });
 });
 app.patch("/api/client/notifications/:id/read", requireUser, async (req, res) => {
   const { error } = await db.from("stc_notifications")

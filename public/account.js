@@ -1274,7 +1274,7 @@
         workspaceCertificates=data.certificates||[];
         const clientMoney=value=>new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:2}).format(Number(value)||0);
         const openInvoices=data.invoices.filter(x=>!["paid","cancelled"].includes(String(x.status||"").toLowerCase()));
-        clientUnreadCount=data.notifications.filter(x=>!x.read_at).length;
+        const unread=data.notifications.filter(x=>!x.read_at).length;
         const overview='<div class="stc-dash-welcome"><div><span class="stc-auth-kicker">YOUR STC BUSINESS SPACE</span><h2>Welcome, '+esc(name)+'</h2><p>Track your projects, service requests, proposals, invoices and support in one place.</p></div><span class="stc-dash-role">CLIENT</span></div><div class="stc-dash-metrics">'+metric("My projects",data.projects.length)+metric("Pending quotes",data.quotes.filter(x=>["pending","sent","draft"].includes(String(x.status||"").toLowerCase())).length)+metric("Open invoices",openInvoices.length)+metric("Unread notifications",unread)+'</div><div class="stc-dash-grid">'+simpleTable("Recent projects",data.projects,["project_reference","title","service","status"])+simpleTable("Recent quotes",data.quotes,["reference","title","amount","status"])+simpleTable("Recent invoices",data.invoices,["reference","description","amount","status"])+simpleTable("Support requests",data.tickets,["subject","priority","status","created_at"])+'</div>'+certificateWorkspaceCards(workspaceCertificates);
         const profile=data.profile||{};
         const profileCompletion=[profile.full_name,profile.phone,me.user?.email,profile.company].filter(Boolean).length;
@@ -1342,7 +1342,6 @@
           content = '<div class="stc-dash-welcome"><div><span class="stc-auth-kicker">STAFF WORKSPACE</span><h2>Welcome, '+esc(name)+'</h2><p>Your workspace is configured for your assigned responsibilities.</p></div><span class="stc-dash-role">'+esc(roleNames[role]||role)+'</span></div><nav class="stc-dash-resource-nav">'+nav+'</nav><div class="stc-dash-metrics">'+cards+'</div><div class="stc-dash-grid">'+collections.slice(0,4).map(x=>simpleTable(resourceNames[x.resource]||x.resource,x.items,Object.keys(x.items[0]||{}).slice(0,4))).join("")+'</div>';
         }
       }
-      let clientUnreadCount=0;
       if(role==="student") {
         showAccount(studentWorkspace(content,requestedResource,name));
         const menu=$("#stcStudentMenuToggle"),sidebar=$("#stcStudentSidebar"),backdrop=$("#stcStudentSidebarBackdrop");
@@ -1352,7 +1351,7 @@
         sidebar?.querySelectorAll("a").forEach(link=>link.addEventListener("click",closeStudentNav));
         $("#stcStudentSidebarLogout")?.addEventListener("click",()=>{clearSession();location.hash="#account/login";});
       } else if(role==="client") {
-        showAccount(clientWorkspace(content,requestedResource,name,clientUnreadCount));
+        showAccount(clientWorkspace(content,requestedResource,name,unread));
         const menu=$("#stcClientMenuToggle"),sidebar=$("#stcClientSidebar"),backdrop=$("#stcClientSidebarBackdrop");
         const closeClientNav=()=>{sidebar?.classList.remove("is-open");backdrop?.classList.remove("is-visible");menu?.setAttribute("aria-expanded","false");};
         menu?.addEventListener("click",()=>{const open=!sidebar?.classList.contains("is-open");sidebar?.classList.toggle("is-open",open);backdrop?.classList.toggle("is-visible",open);menu?.setAttribute("aria-expanded",String(open));});

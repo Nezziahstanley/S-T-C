@@ -1142,3 +1142,19 @@
 .stc-client-notification-actions button:disabled{opacity:.6;cursor:wait}
 .stc-client-nav-unread{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;margin-left:auto;padding:0 6px;border-radius:12px;background:#0b829f;color:#fff;font-size:.68rem;font-weight:800}
 @media(max-width:640px){.stc-client-notification-card{padding:13px;gap:10px}.stc-client-notification-icon{flex-basis:32px;width:32px;height:32px}.stc-client-notification-meta{gap:7px}.stc-client-notification-state{margin-left:0}}
+
+
+/* Client payments and bank-transfer receipt workflow */
+.stc-client-bank-transfer-panel{display:grid;gap:18px}
+.stc-client-bank-details{padding:18px;border:1px solid var(--stc-border,#dfe6ef);border-radius:14px;background:var(--stc-surface-soft,#f7f9fc)}
+.stc-client-bank-detail-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.stc-client-bank-detail-grid>div{display:grid;gap:6px;min-width:0}
+.stc-client-bank-detail-grid small,.stc-client-payment-list small{color:var(--stc-muted,#64748b)}
+.stc-client-bank-detail-grid strong{overflow-wrap:anywhere}
+.stc-client-bank-details>p{margin:12px 0 0;color:var(--stc-muted,#64748b)}
+.stc-client-payment-list{display:grid;gap:10px}
+.stc-client-payment-list article{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:15px;border:1px solid var(--stc-border,#dfe6ef);border-radius:12px}
+.stc-client-payment-list article>div{display:grid;gap:6px;min-width:0}
+.stc-client-payment-list article>div:last-child{justify-items:end}
+.stc-client-payment-list strong{overflow-wrap:anywhere}
+@media(max-width:680px){.stc-client-bank-detail-grid{grid-template-columns:1fr}.stc-client-payment-list article{align-items:flex-start;flex-direction:column}.stc-client-payment-list article>div:last-child{justify-items:start}}

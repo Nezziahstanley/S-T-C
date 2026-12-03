@@ -715,3 +715,31 @@
 .stc-student-profile-top-link:hover{background:rgba(8,127,169,.09);color:#087fa9}
 @media(max-width:900px){.stc-student-programme-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.stc-student-programme-grid,.stc-student-enrolment-form{grid-template-columns:1fr}.stc-student-programme-card{min-height:0}.stc-student-enrolment-form-panel,.stc-student-my-applications{padding:16px}.stc-student-application-card{align-items:flex-start;flex-direction:column}.stc-student-profile-top-link{padding:6px;font-size:.76rem}}
+
+
+/* Student My Learning workspace */
+.stc-student-learning-metrics{margin:18px 0 24px}
+.stc-student-learning-section{margin:22px 0}
+.stc-student-learning-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+.stc-student-learning-card{padding:20px;border:1px solid #e1e8f0;border-radius:16px;background:#fff;box-shadow:0 8px 24px rgba(16,42,72,.045)}
+.stc-student-learning-card-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.stc-student-learning-card h3{margin:14px 0 8px;color:#173452;font-size:1.1rem}
+.stc-student-learning-card>p{color:#65758b;font-size:.9rem;line-height:1.6;min-height:44px}
+.stc-student-learning-card dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0;padding:14px 0;border-top:1px solid #edf1f5;border-bottom:1px solid #edf1f5}
+.stc-student-learning-card dl div{min-width:0}
+.stc-student-learning-card dt{font-size:.72rem;color:#8390a1;margin-bottom:5px}
+.stc-student-learning-card dd{margin:0;color:#263e59;font-size:.82rem;font-weight:700;overflow-wrap:anywhere}
+.stc-student-learning-progress>div:first-child{display:flex;justify-content:space-between;gap:10px;font-size:.8rem;color:#64748b;margin-bottom:8px}
+.stc-student-learning-progress strong{color:#173452}
+.stc-student-learning-track{height:8px;border-radius:20px;background:#edf1f5;overflow:hidden}
+.stc-student-learning-track i{display:block;width:12%;height:100%;border-radius:20px;background:#9aabc0}
+.stc-student-learning-track i.is-active{width:55%;background:#1683a8}
+.stc-student-learning-track i.is-complete{width:100%;background:#16835d}
+.stc-student-learning-progress small{display:block;margin-top:8px;color:#8a96a6;font-size:.72rem;line-height:1.5}
+.stc-student-learning-materials{margin:20px 0;padding:22px}
+.stc-student-learning-empty{display:flex;align-items:flex-start;gap:15px;margin-top:18px;padding:18px;border:1px dashed #d7e1eb;border-radius:13px;background:#f9fbfd}
+.stc-student-learning-empty-icon{flex:0 0 42px;width:42px;height:42px;display:grid;place-items:center;border-radius:12px;background:#eaf3f8;color:#087fa9;font-size:1.25rem;font-weight:800}
+.stc-student-learning-empty strong{display:block;color:#213c59;margin:2px 0 6px}
+.stc-student-learning-empty p{margin:0;color:#6c7b8e;font-size:.88rem;line-height:1.6}
+@media(max-width:760px){.stc-student-learning-grid{grid-template-columns:1fr}.stc-student-learning-card dl{grid-template-columns:1fr 1fr}.stc-student-learning-materials{padding:16px}}
+@media(max-width:480px){.stc-student-learning-card dl{grid-template-columns:1fr}.stc-student-learning-empty{flex-direction:column}}

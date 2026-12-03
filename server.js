@@ -563,7 +563,8 @@ app.get("/api/student/dashboard", requireUser, async (req, res) => {
     db.from("stc_certificates").select("*").eq("user_id", uid).eq("status", "issued").order("issued_at", { ascending: false }),
     db.from("stc_awards").select("*").eq("user_id", uid).eq("status", "issued").order("issued_at", { ascending: false }),
     db.from("stc_invoices").select("*").eq("client_user_id", uid).order("created_at", { ascending: false }),
-    db.from("stc_payments").select("id,invoice_id,reference,amount,currency,method,status,transaction_reference,receipt_submitted_at,rejection_reason,receipt_key,created_at").eq("client_user_id", uid).order("created_at", { ascending: false })
+    db.from("stc_payments").select("id,invoice_id,reference,amount,currency,method,status,transaction_reference,receipt_submitted_at,rejection_reason,receipt_key,created_at").eq("client_user_id", uid).order("created_at", { ascending: false }),
+    db.from("stc_tickets").select("id,subject,message,status,priority,category,created_at,updated_at,closed_at").eq("client_user_id", uid).order("created_at", { ascending: false })
   ]);
   const error = results.find(item => item.error)?.error;
   if (error) return sendError(res, error, 500);
@@ -578,7 +579,7 @@ app.get("/api/student/dashboard", requireUser, async (req, res) => {
   const studentProfile=profile?{...profile,avatar_url:profile.avatar_key?db.storage.from("stc-media").getPublicUrl(profile.avatar_key).data.publicUrl:null}: {};
   const {data:paymentSettings,error:settingsError}=await db.from("stc_payment_settings").select("bank_name,account_name,account_number,transfer_instructions").eq("id",1).maybeSingle();
   if(settingsError)return sendError(res,settingsError,500);
-  res.json({ profile: studentProfile, enrollments: results[0].data || [], notifications: results[1].data || [], certificates: studentCertificates, awards: studentAwards, invoices:results[4].data||[], payments:studentPayments, payment_settings:paymentSettings||null });
+  res.json({ profile: studentProfile, enrollments: results[0].data || [], notifications: results[1].data || [], certificates: studentCertificates, awards: studentAwards, invoices:results[4].data||[], payments:studentPayments, tickets:results[6].data||[], payment_settings:paymentSettings||null });
 });
 
 // Student notification actions are limited to the signed-in student's own records.
@@ -595,6 +596,53 @@ app.post("/api/student/notifications/read-all",requireUser,async(req,res)=>{
  const {error}=await db.from("stc_notifications").update({read_at:new Date().toISOString()}).eq("user_id",req.user.id).is("read_at",null);
  if(error)return sendError(res,error,500);res.json({message:"All notifications marked as read."});
 });
+// Student helpdesk uses the existing ticket and message records, scoped to the authenticated student.
+ app.post("/api/student/tickets",requireUser,async(req,res)=>{
+  const {data:p,error:pe}=await db.from("stc_profiles").select("account_type").eq("user_id",req.user.id).maybeSingle();
+  if(pe)return sendError(res,pe,500);if(p?.account_type!=="student")return res.status(403).json({error:"A student account is required."});
+  const subject=clean(req.body?.subject),message=clean(req.body?.message),category=clean(req.body?.category)||"general",priority=["low","normal","high"].includes(req.body?.priority)?req.body.priority:"normal";
+  if(!subject||subject.length>180||!message||message.length>4000)return res.status(400).json({error:"Enter a subject and message (maximum 4,000 characters)."});
+  if(!["general","technical","website","training","billing","account","other"].includes(category))return res.status(400).json({error:"Choose a valid support category."});
+  const {data,error}=await db.from("stc_tickets").insert({client_user_id:req.user.id,subject,message,category,priority,status:"open"}).select("id,subject,message,status,priority,category,created_at,updated_at").single();
+  if(error)return sendError(res,error,500);
+  const {error:messageError}=await db.from("stc_messages").insert({ticket_id:data.id,sender_user_id:req.user.id,message});
+  if(messageError){console.error("Student ticket first message:",messageError.message);return sendError(res,messageError,500);}
+  await audit(req.user,"create_student_ticket","tickets",data.id,{category,priority});
+  return res.status(201).json({ticket:data,message:"Your support ticket has been created."});
+ });
+ app.get("/api/student/tickets/:id/messages",requireUser,async(req,res)=>{
+  const {data:p,error:pe}=await db.from("stc_profiles").select("account_type").eq("user_id",req.user.id).maybeSingle();
+  if(pe)return sendError(res,pe,500);if(p?.account_type!=="student")return res.status(403).json({error:"A student account is required."});
+  const id=Number(req.params.id);if(!Number.isSafeInteger(id)||id<1)return res.status(400).json({error:"Invalid ticket ID."});
+  const {data:ticket,error}=await db.from("stc_tickets").select("id").eq("id",id).eq("client_user_id",req.user.id).maybeSingle();
+  if(error)return sendError(res,error,500);if(!ticket)return res.status(404).json({error:"Ticket not found."});
+  const {data,error:messageError}=await db.from("stc_messages").select("id,sender_user_id,message,created_at").eq("ticket_id",id).eq("is_internal",false).order("created_at",{ascending:true});
+  if(messageError)return sendError(res,messageError,500);
+  return res.json({messages:data||[]});
+ });
+ app.post("/api/student/tickets/:id/messages",requireUser,async(req,res)=>{
+  const {data:p,error:pe}=await db.from("stc_profiles").select("account_type").eq("user_id",req.user.id).maybeSingle();
+  if(pe)return sendError(res,pe,500);if(p?.account_type!=="student")return res.status(403).json({error:"A student account is required."});
+  const id=Number(req.params.id),message=clean(req.body?.message);
+  if(!Number.isSafeInteger(id)||id<1||!message||message.length>4000)return res.status(400).json({error:"Enter a valid reply (maximum 4,000 characters)."});
+  const {data:ticket,error}=await db.from("stc_tickets").select("id,status").eq("id",id).eq("client_user_id",req.user.id).maybeSingle();
+  if(error)return sendError(res,error,500);if(!ticket)return res.status(404).json({error:"Ticket not found."});
+  if(["resolved","closed"].includes(ticket.status))return res.status(409).json({error:"This ticket is resolved or closed. Reopen it before replying."});
+  const {error:insertError}=await db.from("stc_messages").insert({ticket_id:id,sender_user_id:req.user.id,message});
+  if(insertError)return sendError(res,insertError,500);
+  const {error:updateError}=await db.from("stc_tickets").update({updated_at:new Date().toISOString()}).eq("id",id).eq("client_user_id",req.user.id);
+  if(updateError)return sendError(res,updateError,500);
+  return res.status(201).json({message:"Your reply has been sent."});
+ });
+ app.post("/api/student/tickets/:id/reopen",requireUser,async(req,res)=>{
+  const {data:p,error:pe}=await db.from("stc_profiles").select("account_type").eq("user_id",req.user.id).maybeSingle();
+  if(pe)return sendError(res,pe,500);if(p?.account_type!=="student")return res.status(403).json({error:"A student account is required."});
+  const id=Number(req.params.id);if(!Number.isSafeInteger(id)||id<1)return res.status(400).json({error:"Invalid ticket ID."});
+  const {data,error}=await db.from("stc_tickets").update({status:"open",closed_at:null,updated_at:new Date().toISOString()}).eq("id",id).eq("client_user_id",req.user.id).in("status",["resolved","closed"]).select("id,status").maybeSingle();
+  if(error)return sendError(res,error,500);if(!data)return res.status(404).json({error:"Resolved or closed ticket not found."});
+  await audit(req.user,"reopen_student_ticket","tickets",id,{});
+  return res.json({ticket:data,message:"Your ticket has been reopened."});
+ });
 // Student payments use the existing invoice and payment records, scoped to the authenticated student.
 app.post("/api/student/invoices/:id/pay", requireUser, async (req,res) => {
   if(!PAYSTACK_SECRET_KEY)return res.status(503).json({error:"Online payments are awaiting Paystack configuration."});

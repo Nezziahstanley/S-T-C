@@ -886,3 +886,26 @@
 
 /* Student notification centre */
 .stc-student-notification-panel{margin-top:22px}.stc-student-notification-filters{display:flex;flex-wrap:wrap;gap:9px;margin:18px 0}.stc-student-notification-filters button{border:1px solid #dce5ef;background:#fff;color:#42556d;border-radius:999px;padding:9px 15px;font:inherit;font-size:.82rem;font-weight:750;cursor:pointer}.stc-student-notification-filters button.is-active{background:#102d4d;border-color:#102d4d;color:#fff}.stc-student-notification-list{display:grid;gap:10px}.stc-student-notification-card{display:flex;align-items:flex-start;gap:14px;padding:17px;border:1px solid #e1e9f1;border-radius:14px;background:#fff}.stc-student-notification-card.is-unread{background:#f4f9ff;border-color:#c9def3}.stc-student-notification-indicator{width:9px;height:9px;flex:0 0 9px;margin-top:7px;border-radius:50%;background:#aab8c8}.stc-student-notification-card.is-unread .stc-student-notification-indicator{background:#078ac2;box-shadow:0 0 0 4px #dceffc}.stc-student-notification-copy{flex:1;min-width:0}.stc-student-notification-meta{display:flex;flex-wrap:wrap;gap:12px;align-items:center;color:#718197;font-size:.74rem}.stc-student-notification-meta span{font-weight:800;text-transform:uppercase;letter-spacing:.06em}.stc-student-notification-copy h3{margin:7px 0 5px;color:#142d49;font-size:1rem}.stc-student-notification-copy p{margin:0;color:#596b80;line-height:1.55;font-size:.88rem;overflow-wrap:anywhere}.stc-student-notification-read{flex:0 0 auto;border:0;background:transparent;color:#087eaf;font:inherit;font-size:.78rem;font-weight:800;cursor:pointer}.stc-student-notification-read:disabled{opacity:.5;cursor:wait}@media(max-width:640px){.stc-student-notification-card{flex-wrap:wrap;padding:14px}.stc-student-notification-read{margin-left:22px}.stc-student-notification-meta{font-size:.7rem}}
+
+
+/* Student support & helpdesk */
+.stc-student-ticket-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;padding:22px}
+.stc-student-ticket-form .stc-field{display:flex;flex-direction:column;gap:8px}
+.stc-student-ticket-form .stc-field:nth-child(4){grid-column:1/-1}
+.stc-student-ticket-form input,.stc-student-ticket-form select,.stc-student-ticket-form textarea,.stc-student-ticket-reply textarea{width:100%;min-width:0;border:1px solid var(--stc-border,#dce3ec);border-radius:10px;padding:12px 14px;background:var(--stc-input-bg,#fff);color:inherit;font:inherit}
+.stc-student-ticket-form textarea,.stc-student-ticket-reply textarea{resize:vertical}
+.stc-student-ticket-form button{justify-self:start}
+.stc-student-ticket-grid{display:grid;gap:16px;padding:20px}
+.stc-student-ticket-card{border:1px solid var(--stc-border,#e1e7ef);border-radius:14px;padding:18px;background:var(--stc-card-bg,#fff)}
+.stc-student-ticket-top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
+.stc-student-ticket-top strong{font-size:1rem}
+.stc-student-ticket-top>span{padding:5px 10px;border-radius:30px;background:var(--stc-soft-bg,#f1f5f9);font-size:.78rem;text-transform:capitalize}
+.stc-student-ticket-card>p{white-space:pre-wrap;line-height:1.65}
+.stc-student-ticket-card>small{color:var(--stc-muted,#64748b)}
+.stc-student-ticket-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.stc-student-ticket-thread{margin-top:16px;padding:16px;border-radius:12px;background:var(--stc-soft-bg,#f7f9fc)}
+.stc-student-ticket-message{padding:10px 0;border-bottom:1px solid var(--stc-border,#dce3ec)}
+.stc-student-ticket-message p{white-space:pre-wrap;line-height:1.6}
+.stc-student-ticket-reply{display:grid;gap:12px;margin-top:16px}
+.stc-student-ticket-reply .stc-field{display:grid;gap:8px}
+@media(max-width:680px){.stc-student-ticket-form{grid-template-columns:1fr;padding:16px}.stc-student-ticket-form .stc-field:nth-child(4){grid-column:auto}.stc-student-ticket-grid{padding:14px}.stc-student-ticket-top{flex-direction:column}}

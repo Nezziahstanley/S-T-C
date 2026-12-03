@@ -839,3 +839,44 @@
 .stc-student-award-help{margin:20px 0;padding:20px}
 @media(max-width:760px){.stc-student-award-grid{grid-template-columns:1fr}.stc-student-award-intro{padding:19px}}
 @media(max-width:480px){.stc-student-award-intro{align-items:flex-start}.stc-student-award-seal{flex-basis:72px;width:72px;height:72px;font-size:17px}.stc-student-award-card{padding:16px}.stc-student-award-card dl{grid-template-columns:1fr}}
+
+
+/* Student payments and receipts workspace */
+.stc-student-payment-intro,.stc-student-bank-details{margin:18px 0;padding:22px 24px;border:1px solid #e0e8f1;border-radius:16px;background:linear-gradient(120deg,#fff,#f6f9fc)}
+.stc-student-payment-intro h3,.stc-student-bank-details h3{margin:7px 0;color:#173452;font-size:1.12rem}
+.stc-student-payment-intro p,.stc-student-bank-details p{margin:0;color:#68798d;font-size:.88rem;line-height:1.65}
+.stc-student-bank-details dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:17px 0}
+.stc-student-bank-details dt{margin-bottom:5px;color:#8491a2;font-size:.74rem}
+.stc-student-bank-details dd{margin:0;color:#1f3b59;font-weight:750;overflow-wrap:anywhere}
+.stc-student-bank-details>small{color:#758398;font-size:.76rem;line-height:1.5}
+.stc-student-payment-section{margin:22px 0}
+.stc-student-invoice-card{margin:14px 0;padding:21px;border:1px solid #dfe7f0;border-radius:16px;background:#fff;box-shadow:0 7px 22px rgba(16,42,72,.04)}
+.stc-student-invoice-top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.stc-student-invoice-card h3{margin:12px 0;color:#183754;font-size:1.05rem}
+.stc-student-invoice-card dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0;padding:14px 0;border-top:1px solid #edf1f5;border-bottom:1px solid #edf1f5}
+.stc-student-invoice-card dt{margin-bottom:5px;color:#8491a2;font-size:.72rem}
+.stc-student-invoice-card dd{margin:0;color:#263e59;font-size:.85rem;font-weight:750;overflow-wrap:anywhere}
+.stc-student-payment-status{display:inline-flex;padding:5px 9px;border-radius:30px;background:#eef2f7;color:#536477;font-size:.7rem;font-weight:750;text-transform:capitalize}
+.stc-student-payment-status.is-paid,.stc-student-payment-status.is-success{background:#e8f6ee;color:#237348}
+.stc-student-payment-status.is-pending_verification,.stc-student-payment-status.is-pending,.stc-student-payment-status.is-partially_paid{background:#fff5df;color:#94630c}
+.stc-student-payment-status.is-rejected,.stc-student-payment-status.is-failed,.stc-student-payment-status.is-overdue{background:#fff0ed;color:#b34234}
+.stc-student-payment-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.stc-student-payment-actions .stc-auth-submit{width:auto;margin:0;padding:11px 17px}
+.stc-student-bank-toggle,.stc-student-payment-history a{color:#087fa9;font-size:.83rem;font-weight:750;text-decoration:none}
+.stc-student-bank-toggle:hover,.stc-student-payment-history a:hover{text-decoration:underline}
+.stc-student-bank-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin-top:18px;padding:18px;border:1px solid #e4eaf1;border-radius:13px;background:#f9fbfd}
+.stc-student-bank-form h4,.stc-student-bank-form>p{grid-column:1/-1;margin:0}
+.stc-student-bank-form h4{color:#1b3958}
+.stc-student-bank-form>p{color:#6d7c8e;font-size:.83rem;line-height:1.5}
+.stc-student-bank-form .stc-field{margin:0}
+.stc-student-bank-form button,.stc-student-bank-form [data-student-bank-status]{grid-column:1/-1}
+.stc-student-invoice-paid-note{margin:12px 0 0;color:#237348;font-size:.85rem;font-weight:700}
+.stc-student-payment-history{display:grid;gap:10px}
+.stc-student-payment-history>article{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:15px 17px;border:1px solid #e3eaf1;border-radius:13px;background:#fff}
+.stc-student-payment-history>article>div:first-child{display:grid;gap:5px;min-width:0}
+.stc-student-payment-history small{color:#748296;font-size:.76rem;overflow-wrap:anywhere}
+.stc-student-payment-history-side{display:grid;justify-items:end;gap:7px;flex-shrink:0}
+.stc-student-payment-history-side>strong{color:#1b3958}
+.stc-student-payment-note{margin:20px 0;color:#7a8797;font-size:.78rem;line-height:1.6}
+@media(max-width:850px){.stc-student-invoice-card dl{grid-template-columns:repeat(2,minmax(0,1fr))}.stc-student-bank-details dl{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.stc-student-payment-intro,.stc-student-bank-details{padding:17px}.stc-student-bank-details dl,.stc-student-invoice-card dl,.stc-student-bank-form{grid-template-columns:1fr}.stc-student-payment-history>article{align-items:flex-start;flex-direction:column}.stc-student-payment-history-side{justify-items:start}.stc-student-invoice-card{padding:16px}}

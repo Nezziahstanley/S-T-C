@@ -880,3 +880,6 @@
 .stc-student-payment-note{margin:20px 0;color:#7a8797;font-size:.78rem;line-height:1.6}
 @media(max-width:850px){.stc-student-invoice-card dl{grid-template-columns:repeat(2,minmax(0,1fr))}.stc-student-bank-details dl{grid-template-columns:1fr 1fr}}
 @media(max-width:560px){.stc-student-payment-intro,.stc-student-bank-details{padding:17px}.stc-student-bank-details dl,.stc-student-invoice-card dl,.stc-student-bank-form{grid-template-columns:1fr}.stc-student-payment-history>article{align-items:flex-start;flex-direction:column}.stc-student-payment-history-side{justify-items:start}.stc-student-invoice-card{padding:16px}}
+
+.stc-student-bank-toggle{padding:0;border:0;background:transparent;cursor:pointer;font:inherit;color:#087fa9;font-size:.83rem;font-weight:750}
+.stc-student-bank-form[hidden]{display:none}

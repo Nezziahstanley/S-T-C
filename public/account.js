@@ -84,26 +84,17 @@
     showAccount(shell(
       '<span class="stc-auth-kicker">JOIN THE STC COMMUNITY</span><h2>Create your account</h2><p class="stc-auth-subtitle">Choose the account that matches how you work with STC.</p>'+authTabs("register")+
       '<form id="stcRegisterForm" class="stc-auth-form">'+field("Full name","full_name","text","Your full name",'required maxlength="120" autocomplete="name"')+field("Email address","email","email","name@example.com",'required autocomplete="email"')+field("Phone number","phone","tel","+234…",'maxlength="40" autocomplete="tel"')+
-      '<label class="stc-field">Account type<select name="account_type" id="stcAccountType" required><option value="student">Student / Trainee</option><option value="client">Client</option></select></label>'+
-      '<div id="stcStudentFields">'+field("Institution","institution","text","School or institution",'required maxlength="180"')+field("Department","department","text","Department or course",'required maxlength="160"')+field("Study level","study_level","text","e.g. ND, HND, Undergraduate",'required maxlength="80"')+'</div>'+
-      '<div id="stcClientFields" class="hidden">'+field("Company / Organisation","company","text","Optional",'maxlength="160"')+'</div>'+
+      '<label class="stc-field">Account type<select name="account_type" id="stcAccountType" required><option value="">Select account type</option><option value="student">Student / Trainee</option><option value="client">Client</option></select></label>'+
+      '<p class="stc-auth-hint">Create your account with your basic details. Academic and placement information will only be requested if you apply for SIWES / IT placement.</p>'+
       field("Create password","password","password","At least 10 characters",'required minlength="10" maxlength="128" autocomplete="new-password"')+
       '<p class="stc-auth-hint">Use at least 10 characters. Staff accounts are created or assigned by an STC administrator.</p><button class="stc-auth-submit" type="submit">Create my account <span>→</span></button>'+status("stcRegisterFormStatus")+'</form><p class="stc-auth-footnote">Already registered? <a href="#account/login">Sign in</a></p>'
     ));
-    const type = $("#stcAccountType");
-    const sync = () => {
-      const student = type.value === "student";
-      $("#stcStudentFields").classList.toggle("hidden", !student);
-      $("#stcClientFields").classList.toggle("hidden", student);
-      ["institution","department","study_level"].forEach(name => { const input=$('[name="'+name+'"]'); if(input) input.required=student; });
-    };
-    type.addEventListener("change", sync); sync();
     bindForm("stcRegisterForm", async data => {
       const profile = Object.fromEntries(data.entries());
       await request("/api/better-auth/sign-up/email", { method:"POST", body:JSON.stringify({
         name:profile.full_name, email:profile.email, password:profile.password, callbackURL:location.origin + "/"
       }) });
-      await request("/api/account/profile", { method:"POST", body:JSON.stringify(profile) });
+      await request("/api/account/profile", { method:"POST", body:JSON.stringify({full_name:profile.full_name,account_type:profile.account_type,phone:profile.phone||""}) });
       setStatus("stcRegisterFormStatus", "Your STC account has been created successfully.");
       setTimeout(() => location.hash = profile.account_type === "student" ? "#dashboard/student" : "#dashboard/client", 900);
     });
@@ -1088,9 +1079,9 @@
 
         if (requestedResource === "profile") {
           const p=data.profile||{};
-          const fields=[p.full_name,p.phone,p.institution,p.department,p.study_level].filter(Boolean).length;
-          const pct=Math.round(fields/5*100);
-          content='<div class="stc-dash-welcome"><div><span class="stc-auth-kicker">ACCOUNT SETTINGS</span><h2>My student profile</h2><p>Manage your personal and academic information.</p></div><a href="#dashboard/student" class="stc-student-back-link">← Back to overview</a></div><section class="stc-dash-panel stc-student-profile-editor"><div class="stc-student-editor-heading"><div class="stc-student-profile-avatar">'+(p.avatar_url?'<img src="'+esc(p.avatar_url)+'" alt="Profile photo">':'<span>'+esc((p.full_name||name).split(/\\s+/).map(x=>x[0]).slice(0,2).join("").toUpperCase())+'</span>')+'</div><div><span class="stc-admin-eyebrow">PROFILE COMPLETION</span><h3>'+pct+'% complete</h3><div class="stc-student-progress-track"><i style="width:'+pct+'%"></i></div></div><label class="stc-student-photo-button" for="stcStudentAvatar">Change photo</label><input id="stcStudentAvatar" type="file" accept="image/png,image/jpeg,image/webp" hidden></div><form id="stcStudentProfileForm" class="stc-student-profile-form"><label class="stc-field">Full name<input name="full_name" maxlength="120" required value="'+esc(p.full_name||name)+'"></label><label class="stc-field">Email address<input value="'+esc(me.user?.email||"")+'" disabled></label><label class="stc-field">Phone number<input name="phone" maxlength="40" value="'+esc(p.phone||"")+'"></label><label class="stc-field">Institution<input name="institution" maxlength="180" required value="'+esc(p.institution||"")+'"></label><label class="stc-field">Department<input name="department" maxlength="160" required value="'+esc(p.department||"")+'"></label><label class="stc-field">Study level<input name="study_level" maxlength="80" required value="'+esc(p.study_level||"")+'"></label><label class="stc-field">STC student number<input value="'+esc(p.student_number||"Not assigned")+'" disabled></label><div class="stc-student-profile-actions"><button class="stc-auth-submit" type="submit">Save profile changes</button><p id="stcStudentProfileFormStatus" class="stc-account-status" aria-live="polite"></p></div></form><p class="stc-student-protected-note">Email and student number are protected identifiers. Contact STC support if either needs correction.</p></section>';
+          const fields=[p.full_name,p.phone].filter(Boolean).length;
+          const pct=Math.round(fields/2*100);
+          content='<div class="stc-dash-welcome"><div><span class="stc-auth-kicker">ACCOUNT SETTINGS</span><h2>My student profile</h2><p>Manage your personal and academic information.</p></div><a href="#dashboard/student" class="stc-student-back-link">← Back to overview</a></div><section class="stc-dash-panel stc-student-profile-editor"><div class="stc-student-editor-heading"><div class="stc-student-profile-avatar">'+(p.avatar_url?'<img src="'+esc(p.avatar_url)+'" alt="Profile photo">':'<span>'+esc((p.full_name||name).split(/\\s+/).map(x=>x[0]).slice(0,2).join("").toUpperCase())+'</span>')+'</div><div><span class="stc-admin-eyebrow">PROFILE COMPLETION</span><h3>'+pct+'% complete</h3><div class="stc-student-progress-track"><i style="width:'+pct+'%"></i></div></div><label class="stc-student-photo-button" for="stcStudentAvatar">Change photo</label><input id="stcStudentAvatar" type="file" accept="image/png,image/jpeg,image/webp" hidden></div><form id="stcStudentProfileForm" class="stc-student-profile-form"><label class="stc-field">Full name<input name="full_name" maxlength="120" required value="'+esc(p.full_name||name)+'"></label><label class="stc-field">Email address<input value="'+esc(me.user?.email||"")+'" disabled></label><label class="stc-field">Phone number<input name="phone" maxlength="40" value="'+esc(p.phone||"")+'"></label><p class="stc-student-protected-note">Institution, department, study level and placement duration are collected only when you apply for SIWES / IT placement.</p><label class="stc-field">STC student number<input value="'+esc(p.student_number||"Not assigned")+'" disabled></label><div class="stc-student-profile-actions"><button class="stc-auth-submit" type="submit">Save profile changes</button><p id="stcStudentProfileFormStatus" class="stc-account-status" aria-live="polite"></p></div></form><p class="stc-student-protected-note">Email and student number are protected identifiers. Contact STC support if either needs correction.</p></section>';
         } else if (requestedResource === "training") {
           const programmes = [
             ["Basic Computer Training","4 weeks","Computer fundamentals, file management, internet use and everyday digital confidence."],

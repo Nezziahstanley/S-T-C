@@ -861,7 +861,7 @@ app.post("/api/client/invoices/:id/pay", requireUser, async (req, res) => {
   const { data: invoice } = await db.from("stc_invoices").select("*")
     .eq("id", Number(req.params.id)).eq("client_user_id", req.user.id).maybeSingle();
   if (!invoice) return res.status(404).json({ error: "Invoice not found." });
-  if (invoice.status === "paid") return res.status(409).json({ error: "Invoice already paid." });
+  if (["paid","cancelled","void","voided"].includes(String(invoice.status||"").toLowerCase())) return res.status(409).json({ error: "This invoice is not available for payment." });
   const {data:successfulPayments,error:paymentLookupError}=await db.from("stc_payments").select("amount").eq("invoice_id",invoice.id).eq("status","success");
   if(paymentLookupError)return sendError(res,paymentLookupError,500);
   const paidSoFar=(successfulPayments||[]).reduce((sum,row)=>sum+Number(row.amount||0),0);
@@ -2478,7 +2478,7 @@ app.post("/api/client/invoices/:id/bank-transfer", requireUser, async (req, res)
   const { data: invoice } = await db.from("stc_invoices").select("*")
     .eq("id", invoiceId).eq("client_user_id", req.user.id).maybeSingle();
   if (!invoice) return res.status(404).json({ error: "Invoice not found." });
-  if (invoice.status === "paid") return res.status(409).json({ error: "This invoice is already paid." });
+  if (["paid","cancelled","void","voided"].includes(String(invoice.status||"").toLowerCase())) return res.status(409).json({ error: "This invoice is not available for payment." });
   const bytes = Buffer.from(base64.replace(/^data:[^;]+;base64,/, ""), "base64");
   if (!bytes.length || bytes.length > 5 * 1024 * 1024) return res.status(400).json({ error: "Receipt must be smaller than 5 MB." });
   const amount = Number(req.body?.amount);

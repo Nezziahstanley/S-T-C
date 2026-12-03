@@ -909,3 +909,17 @@
 .stc-student-ticket-reply{display:grid;gap:12px;margin-top:16px}
 .stc-student-ticket-reply .stc-field{display:grid;gap:8px}
 @media(max-width:680px){.stc-student-ticket-form{grid-template-columns:1fr;padding:16px}.stc-student-ticket-form .stc-field:nth-child(4){grid-column:auto}.stc-student-ticket-grid{padding:14px}.stc-student-ticket-top{flex-direction:column}}
+
+
+/* Student settings and account security */
+.stc-student-security-card{padding:22px}
+.stc-student-security-actions{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:18px 0;border-top:1px solid var(--stc-border,#e1e7ef)}
+.stc-student-security-actions strong{display:block}
+.stc-student-security-actions p{margin:6px 0 0;color:var(--stc-muted,#64748b);line-height:1.6;max-width:680px}
+.stc-student-security-actions .stc-auth-submit,.stc-student-security-actions .stc-admin-edit-button{flex:0 0 auto}
+.stc-student-session-list{display:grid;gap:10px;margin:16px 0}
+.stc-student-session-list article{display:flex;justify-content:space-between;gap:16px;padding:15px;border:1px solid var(--stc-border,#e1e7ef);border-radius:12px}
+.stc-student-session-list article>div{display:grid;gap:6px;min-width:0}
+.stc-student-session-list small{color:var(--stc-muted,#64748b);overflow-wrap:anywhere}
+.stc-student-security-card ul{line-height:1.9;color:var(--stc-muted,#64748b);padding-left:22px}
+@media(max-width:680px){.stc-student-security-card{padding:16px}.stc-student-security-actions,.stc-student-session-list article{align-items:flex-start;flex-direction:column}.stc-student-security-actions .stc-auth-submit,.stc-student-security-actions .stc-admin-edit-button{width:100%;text-align:center}}

@@ -158,7 +158,7 @@
   ];
   function studentSidebar(active) {
     return '<div class="stc-student-side-brand"><a href="#dashboard/student"><img src="/assets/logo.png" alt="STC"><span><strong>STANLEY TECH</strong><small>CONNECT</small></span></a><button type="button" id="stcStudentSidebarClose" aria-label="Close navigation">×</button></div><div class="stc-student-side-label">STUDENT PORTAL</div>' +
-      studentNavGroups.map(([group,links])=>'<section class="stc-student-nav-group"><h3>'+esc(group)+'</h3>'+links.map(([label,path,icon])=>'<a href="#dashboard/student'+(path?'/'+path:'')+'"'+(path===active?' aria-current="page" class="is-active"':'')+'><span class="stc-student-nav-icon" aria-hidden="true">'+icon+'</span><span>'+esc(label)+'</span></a>').join("")+'</section>').join("") +
+      studentNavGroups.map(([group,links])=>'<section class="stc-student-nav-group"><h3>'+esc(group)+'</h3>'+links.map(([label,path,icon])=>'<a href="#dashboard/student'+(path?'/'+path:'')+'"'+(path===active?' aria-current="page" class="is-active"':'')+'><span class="stc-student-nav-icon" aria-hidden="true">'+icon+'</span><span>'+esc(label)+'</span>'+(path==="notifications"&&unreadCount?'<span class="stc-client-nav-unread">'+unreadCount+'</span>':"")+'</a>').join("")+'</section>').join("") +
       '<div class="stc-student-sidebar-help"><span>NEED A HAND?</span><strong>We’re here to help.</strong><a href="#dashboard/student/support">Visit support →</a></div><button type="button" class="stc-student-signout" id="stcStudentSidebarLogout"><span aria-hidden="true">↪</span> Sign out</button>';
   }
   function studentWorkspace(content, active, name) {
@@ -173,15 +173,15 @@
     ["FINANCIAL", [["Quotes & Proposals","quotes","▤"],["Invoices","invoices","▧"],["Payments & Receipts","payments","₦"]]],
     ["ACCOUNT", [["Support & Helpdesk","support","?"],["Notifications","notifications","♢"],["Settings & Security","settings","⚙"]]]
   ];
-  function clientSidebar(active) {
+  function clientSidebar(active, unreadCount) {
     return '<div class="stc-student-side-brand"><a href="#dashboard/client"><img src="/assets/logo.png" alt="STC"><span><strong>STANLEY TECH</strong><small>CONNECT</small></span></a><button type="button" id="stcClientSidebarClose" aria-label="Close navigation">×</button></div><div class="stc-student-side-label">CLIENT PORTAL</div>' +
       clientNavGroups.map(([group,links])=>'<section class="stc-student-nav-group"><h3>'+esc(group)+'</h3>'+links.map(([label,path,icon])=>'<a href="#dashboard/client'+(path?'/'+path:'')+'"'+(path===active?' aria-current="page" class="is-active"':'')+'><span class="stc-student-nav-icon" aria-hidden="true">'+icon+'</span><span>'+esc(label)+'</span></a>').join("")+'</section>').join("") +
       '<div class="stc-student-sidebar-help"><span>NEED A HAND?</span><strong>We’re here to help.</strong><a href="#dashboard/client/support">Visit support →</a></div><button type="button" class="stc-student-signout" id="stcClientSidebarLogout"><span aria-hidden="true">↪</span> Sign out</button>';
   }
-  function clientWorkspace(content, active, name) {
+  function clientWorkspace(content, active, name, unreadCount) {
     const initials=String(name||"Client").trim().split(/\\s+/).map(part=>part[0]).slice(0,2).join("").toUpperCase();
     const titles={"":"Overview",profile:"My Profile",projects:"My Projects",requests:"Service Requests",quotes:"Quotes & Proposals",invoices:"Invoices",payments:"Payments & Receipts",support:"Support & Helpdesk",notifications:"Notifications",settings:"Settings & Security"};
-    return '<div class="stc-student-workspace stc-client-workspace"><div class="stc-student-sidebar-backdrop" id="stcClientSidebarBackdrop"></div><aside class="stc-student-sidebar" id="stcClientSidebar">'+clientSidebar(active)+'</aside><section class="stc-student-main-column"><header class="stc-student-topbar"><div class="stc-student-topbar-left"><button type="button" class="stc-student-menu-toggle" id="stcClientMenuToggle" aria-label="Open navigation" aria-controls="stcClientSidebar" aria-expanded="false">☰</button><div><span>CLIENT WORKSPACE</span><strong>'+esc(titles[active]||"Client workspace")+'</strong></div></div><div class="stc-student-topbar-right"><a href="#dashboard/client/notifications" class="stc-student-top-icon" aria-label="Notifications">♢</a><a href="#dashboard/client/profile" class="stc-student-top-profile"><span>'+esc(initials)+'</span><span><strong>'+esc(name||"Client")+'</strong><small>Client account</small></span></a></div></header><main class="stc-dash-main stc-student-page-content">'+content+'<div class="stc-dash-footer"><a href="#account/change-password">Change password</a><a href="#home">Visit public website</a></div></main></section></div>';
+    return '<div class="stc-student-workspace stc-client-workspace"><div class="stc-student-sidebar-backdrop" id="stcClientSidebarBackdrop"></div><aside class="stc-student-sidebar" id="stcClientSidebar">'+clientSidebar(active,unreadCount)+'</aside><section class="stc-student-main-column"><header class="stc-student-topbar"><div class="stc-student-topbar-left"><button type="button" class="stc-student-menu-toggle" id="stcClientMenuToggle" aria-label="Open navigation" aria-controls="stcClientSidebar" aria-expanded="false">☰</button><div><span>CLIENT WORKSPACE</span><strong>'+esc(titles[active]||"Client workspace")+'</strong></div></div><div class="stc-student-topbar-right"><a href="#dashboard/client/notifications" class="stc-student-top-icon" aria-label="Notifications">♢</a><a href="#dashboard/client/profile" class="stc-student-top-profile"><span>'+esc(initials)+'</span><span><strong>'+esc(name||"Client")+'</strong><small>Client account</small></span></a></div></header><main class="stc-dash-main stc-student-page-content">'+content+'<div class="stc-dash-footer"><a href="#account/change-password">Change password</a><a href="#home">Visit public website</a></div></main></section></div>';
   }
 
   const adminNavGroups = [
@@ -829,6 +829,24 @@
       return '<article class="stc-client-ticket-card" data-ticket-card="'+esc(ticket.id)+'" data-ticket-status="'+esc(status)+'"><div class="stc-client-ticket-top"><div><span class="stc-auth-kicker">TICKET #'+esc(ticket.id)+'</span><h3>'+esc(ticket.subject||"Support request")+'</h3><p>'+esc(ticket.category||"General support")+' · Updated '+date(ticket.updated_at||ticket.created_at)+'</p></div><div class="stc-client-ticket-tags"><span class="stc-client-quote-status status-'+(status==="closed"?"rejected":status==="resolved"?"accepted":"sent")+'">'+esc(statusLabel(status))+'</span><small class="priority-'+esc(priority)+'">'+esc(priority)+' priority</small></div></div><button type="button" class="stc-client-ticket-open" data-ticket-open="'+esc(ticket.id)+'" aria-expanded="false">View conversation <span>＋</span></button><div class="stc-client-ticket-thread" data-ticket-thread="'+esc(ticket.id)+'" hidden></div></article>';
     }).join("")+'</div>';
   }
+  function clientNotificationCards(rows) {
+    const items=rows||[];
+    if(!items.length)return '<div class="stc-dash-empty">You are all caught up. New updates about your STC account will appear here.</div>';
+    const classify=n=>{
+      const text=(String(n.title||"")+" "+String(n.body||"")).toLowerCase();
+      if(/invoice|payment|receipt|billing|transfer/.test(text))return {label:"Billing",href:"#dashboard/client/invoices",icon:"₦"};
+      if(/quote|quotation|proposal/.test(text))return {label:"Quotation",href:"#dashboard/client/quotes",icon:"▤"};
+      if(/project|milestone|deliverable/.test(text))return {label:"Project",href:"#dashboard/client/projects",icon:"▣"};
+      if(/ticket|support|reply|helpdesk/.test(text))return {label:"Support",href:"#dashboard/client/support",icon:"?"};
+      if(/service|enquiry|request/.test(text))return {label:"Service request",href:"#dashboard/client/requests",icon:"✦"};
+      return {label:"Account",href:"#dashboard/client/settings",icon:"♢"};
+    };
+    return '<div class="stc-client-notification-list">'+items.map(n=>{
+      const category=classify(n),read=!!n.read_at;
+      const date=n.created_at?new Date(n.created_at).toLocaleString(undefined,{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"}):"Date unavailable";
+      return '<article class="stc-client-notification-card '+(read?"is-read":"is-unread")+'" data-client-notification="'+esc(n.id)+'" data-notification-state="'+(read?"read":"unread")+'"><span class="stc-client-notification-icon" aria-hidden="true">'+category.icon+'</span><div class="stc-client-notification-content"><div class="stc-client-notification-meta"><span class="stc-client-notification-category">'+category.label+'</span><time>'+esc(date)+'</time><span class="stc-client-notification-state">'+(read?"Read":"Unread")+'</span></div><h3>'+esc(n.title||"STC account update")+'</h3><p>'+esc(n.body||n.message||"There is an update to your STC account.")+'</p><div class="stc-client-notification-actions"><a href="'+category.href+'">View related section →</a>'+(read?"":'<button type="button" data-client-notification-read="'+esc(n.id)+'">Mark as read</button>')+'</div></div></article>';
+    }).join("")+'</div>';
+  }
   function simpleTable(title, rows, columns) {
     const body = (rows || []).slice(0,6).map(row => '<tr>'+columns.map(key=>'<td>'+esc(row[key] ?? "—")+'</td>').join("")+'</tr>').join("");
     return '<section class="stc-dash-panel"><h3>'+esc(title)+'</h3>'+(body ? '<div class="stc-table-wrap"><table><tbody>'+body+'</tbody></table></div>' : '<p class="stc-dash-empty">Nothing to display yet.</p>')+'</section>';
@@ -1273,7 +1291,7 @@
           invoices:'<div class="stc-dash-welcome"><div><span class="stc-auth-kicker">BILLING CENTRE</span><h2>Invoices</h2><p>Review invoice totals, payment progress, due dates and outstanding balances. You can print a copy or pay an eligible balance securely.</p></div><span class="stc-dash-role">'+(data.invoices||[]).length+' invoice(s)</span></div><section class="stc-dash-panel stc-client-invoices-panel"><h3>Your invoices</h3>'+clientInvoiceCards(data.invoices,data.payments)+'</section>',
           payments:'<div class="stc-dash-welcome"><div><span class="stc-auth-kicker">PAYMENT HISTORY</span><h2>Payments & Receipts</h2><p>Track online payments and bank-transfer receipts submitted for verification.</p></div></div>'+simpleTable("My payments",data.payments,["reference","amount","currency","method","status","transaction_reference","created_at"]),
           support:'<div class="stc-dash-welcome"><div><span class="stc-auth-kicker">CLIENT CARE</span><h2>Support & Helpdesk</h2><p>Create a support ticket, follow the conversation and reply to the STC team from one place.</p></div><span class="stc-dash-role">'+(data.tickets||[]).length+' ticket(s)</span></div><section class="stc-dash-panel stc-client-support-form-panel"><h3>Open a support ticket</h3><form id="stcClientTicketForm" class="stc-client-ticket-form"><div class="stc-client-form-grid"><label>Subject<input name="subject" maxlength="180" required placeholder="What do you need help with?"></label><label>Category<select name="category"><option value="general">General enquiry</option><option value="project">Project support</option><option value="service">Service request</option><option value="billing">Invoices & payments</option><option value="technical">Technical issue</option><option value="account">Account access</option></select></label><label>Priority<select name="priority"><option value="low">Low</option><option value="normal" selected>Normal</option><option value="high">High</option></select></label></div><label class="stc-client-ticket-message">Message<textarea name="message" rows="5" maxlength="4000" required placeholder="Explain the issue and include any details that will help us assist you."></textarea></label><div class="stc-client-profile-actions"><button type="submit" class="stc-admin-edit-button">Submit support ticket</button><span id="stcClientTicketStatus" class="stc-account-status" aria-live="polite"></span></div></form></section><section class="stc-dash-panel stc-client-support-list-panel"><h3>Your support history</h3>'+clientSupportTickets(data.tickets)+'</section>',
-          notifications:'<div class="stc-dash-welcome"><div><span class="stc-auth-kicker">ACCOUNT UPDATES</span><h2>Notifications</h2><p>You have '+unread+' unread notification(s).</p></div></div>'+simpleTable("Recent notifications",data.notifications,["title","body","created_at","read_at"]),
+          notifications:'<div class="stc-dash-welcome"><div><span class="stc-auth-kicker">ACCOUNT UPDATES</span><h2>Notifications</h2><p>Important updates about your projects, service requests, quotations, invoices and support tickets.</p></div><span class="stc-dash-role">'+unread+' unread</span></div><div class="stc-dash-metrics stc-client-notification-metrics">'+metric("All notifications",(data.notifications||[]).length)+metric("Unread",unread)+metric("Read",(data.notifications||[]).length-unread)+'</div><section class="stc-dash-panel stc-client-notification-panel"><div class="stc-admin-panel-heading"><div><h3>Your activity feed</h3><p>Notifications are private to your STC account.</p></div>'+(unread?'<button type="button" class="stc-admin-edit-button" id="stcClientMarkAllRead">Mark all as read</button>':'<span class="stc-dash-role">All caught up</span>')+'</div><div class="stc-client-notification-filters"><button type="button" class="is-active" data-client-notification-filter="all">All ('+(data.notifications||[]).length+')</button><button type="button" data-client-notification-filter="unread">Unread ('+unread+')</button><button type="button" data-client-notification-filter="read">Read ('+((data.notifications||[]).length-unread)+')</button></div>'+clientNotificationCards(data.notifications)+'</section>',
           settings:'<div class="stc-dash-welcome"><div><span class="stc-auth-kicker">SECURITY & PREFERENCES</span><h2>Settings & Security</h2><p>Manage your sign-in security and account access.</p></div></div><section class="stc-dash-panel"><h3>Account security</h3><p>Update your password and review your account access using the secure account settings.</p><a class="stc-admin-edit-button" href="#account/change-password">Change password</a></section>'
         };
         content=requestedResource?(pages[requestedResource]||overview):overview;
@@ -1322,7 +1340,7 @@
         sidebar?.querySelectorAll("a").forEach(link=>link.addEventListener("click",closeStudentNav));
         $("#stcStudentSidebarLogout")?.addEventListener("click",()=>{clearSession();location.hash="#account/login";});
       } else if(role==="client") {
-        showAccount(clientWorkspace(content,requestedResource,name));
+        showAccount(clientWorkspace(content,requestedResource,name,unread));
         const menu=$("#stcClientMenuToggle"),sidebar=$("#stcClientSidebar"),backdrop=$("#stcClientSidebarBackdrop");
         const closeClientNav=()=>{sidebar?.classList.remove("is-open");backdrop?.classList.remove("is-visible");menu?.setAttribute("aria-expanded","false");};
         menu?.addEventListener("click",()=>{const open=!sidebar?.classList.contains("is-open");sidebar?.classList.toggle("is-open",open);backdrop?.classList.toggle("is-visible",open);menu?.setAttribute("aria-expanded",String(open));});
@@ -1338,6 +1356,41 @@
             try{const payload=Object.fromEntries(new FormData(form).entries());const result=await request("/api/client/requests",{method:"POST",body:JSON.stringify(payload)});status.textContent=(result.message||"Request submitted.")+" Reference: "+(result.request?.id||"");form.reset();updateAcademic();const history=await request("/api/client/dashboard");const table=document.querySelector(".stc-client-request-panel + .stc-dash-panel");if(table)table.innerHTML='<h3>My submitted requests</h3>'+simpleTable("Request history",history.enquiries,["id","service","subject","status","created_at"]);}
             catch(error){status.textContent=error.message;status.classList.add("is-error");}
             finally{button.disabled=false;}
+          });
+        }
+        if(requestedResource==="notifications"){
+          const panel=document.querySelector(".stc-client-notification-panel");
+          const applyFilter=filter=>{
+            panel?.querySelectorAll("[data-client-notification]").forEach(card=>{card.hidden=filter!=="all"&&card.dataset.notificationState!==filter;});
+            panel?.querySelectorAll("[data-client-notification-filter]").forEach(button=>button.classList.toggle("is-active",button.dataset.clientNotificationFilter===filter));
+          };
+          panel?.addEventListener("click",async event=>{
+            const filterButton=event.target.closest("[data-client-notification-filter]");if(filterButton){applyFilter(filterButton.dataset.clientNotificationFilter);return;}
+            const readButton=event.target.closest("[data-client-notification-read]");
+            if(readButton){
+              readButton.disabled=true;
+              try{
+                await request("/api/client/notifications/"+encodeURIComponent(readButton.dataset.clientNotificationRead)+"/read",{method:"PATCH",body:JSON.stringify({})});
+                const card=readButton.closest("[data-client-notification]");if(card){card.classList.remove("is-unread");card.classList.add("is-read");card.dataset.notificationState="read";card.querySelector(".stc-client-notification-state").textContent="Read";readButton.remove();}
+                const unreadCount=panel.querySelectorAll('[data-notification-state="unread"]').length,total=panel.querySelectorAll("[data-client-notification]").length;
+                const metrics=document.querySelectorAll(".stc-client-notification-metrics .stc-dash-metric strong");if(metrics.length>=3){metrics[1].textContent=unreadCount;metrics[2].textContent=total-unreadCount;}
+                const badge=document.querySelector(".stc-client-nav-unread");if(badge){if(unreadCount)badge.textContent=unreadCount;else badge.remove();}
+                const all=panel.querySelector('[data-client-notification-filter="all"]'),unread=panel.querySelector('[data-client-notification-filter="unread"]'),read=panel.querySelector('[data-client-notification-filter="read"]');
+                if(all)all.textContent="All ("+total+")";if(unread)unread.textContent="Unread ("+unreadCount+")";if(read)read.textContent="Read ("+(total-unreadCount)+")";
+                if(unreadCount===0){const button=panel.querySelector("#stcClientMarkAllRead");if(button)button.outerHTML='<span class="stc-dash-role">All caught up</span>';}
+              }catch(error){window.alert(error.message);readButton.disabled=false;}
+              return;
+            }
+            const markAll=event.target.closest("#stcClientMarkAllRead");if(!markAll)return;
+            markAll.disabled=true;
+            try{
+              await request("/api/client/notifications/read-all",{method:"PATCH",body:JSON.stringify({})});
+              panel.querySelectorAll('[data-notification-state="unread"]').forEach(card=>{card.dataset.notificationState="read";card.classList.remove("is-unread");card.classList.add("is-read");card.querySelector(".stc-client-notification-state").textContent="Read";card.querySelector("[data-client-notification-read]")?.remove();});
+              const total=panel.querySelectorAll("[data-client-notification]").length,metrics=document.querySelectorAll(".stc-client-notification-metrics .stc-dash-metric strong");
+              if(metrics.length>=3){metrics[1].textContent="0";metrics[2].textContent=total;}
+              panel.querySelector('[data-client-notification-filter="all"]').textContent="All ("+total+")";panel.querySelector('[data-client-notification-filter="unread"]').textContent="Unread (0)";panel.querySelector('[data-client-notification-filter="read"]').textContent="Read ("+total+")";
+              markAll.outerHTML='<span class="stc-dash-role">All caught up</span>';document.querySelector(".stc-client-nav-unread")?.remove();
+            }catch(error){window.alert(error.message);markAll.disabled=false;}
           });
         }
         if(requestedResource==="support"){

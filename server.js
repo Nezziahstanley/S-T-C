@@ -563,7 +563,7 @@ app.get("/api/student/dashboard", requireUser, async (req, res) => {
     db.from("stc_certificates").select("*").eq("user_id", uid).eq("status", "issued").order("issued_at", { ascending: false }),
     db.from("stc_awards").select("*").eq("user_id", uid).eq("status", "issued").order("issued_at", { ascending: false }),
     db.from("stc_invoices").select("*").eq("client_user_id", uid).order("created_at", { ascending: false }),
-    db.from("stc_payments").select("id,invoice_id,reference,amount,currency,method,status,transaction_reference,receipt_submitted_at,rejection_reason,created_at").eq("client_user_id", uid).order("created_at", { ascending: false })
+    db.from("stc_payments").select("id,invoice_id,reference,amount,currency,method,status,transaction_reference,receipt_submitted_at,rejection_reason,receipt_key,created_at").eq("client_user_id", uid).order("created_at", { ascending: false })
   ]);
   const error = results.find(item => item.error)?.error;
   if (error) return sendError(res, error, 500);
@@ -574,7 +574,7 @@ app.get("/api/student/dashboard", requireUser, async (req, res) => {
     certificate_file_url:item.certificate_file_key?(await db.storage.from("stc-private-files").createSignedUrl(item.certificate_file_key,600)).data?.signedUrl||null:null
   })));
   const studentAwards=await Promise.all((results[3].data||[]).map(async item=>({...item,signature_key:undefined,signature_url:item.signature_key?(await db.storage.from("stc-private-files").createSignedUrl(item.signature_key,600)).data?.signedUrl||null:null})));
-  const studentPayments=await Promise.all((results[5].data||[]).map(async item=>({...item,receipt_url:item.receipt_key?(await db.storage.from("stc-payment-receipts").createSignedUrl(item.receipt_key,300)).data?.signedUrl||null:null})));
+  const studentPayments=await Promise.all((results[5].data||[]).map(async item=>({...item,receipt_key:undefined,receipt_url:item.receipt_key?(await db.storage.from("stc-payment-receipts").createSignedUrl(item.receipt_key,300)).data?.signedUrl||null:null})));
   const studentProfile=profile?{...profile,avatar_url:profile.avatar_key?db.storage.from("stc-media").getPublicUrl(profile.avatar_key).data.publicUrl:null}: {};
   const {data:paymentSettings,error:settingsError}=await db.from("stc_payment_settings").select("bank_name,account_name,account_number,transfer_instructions").eq("id",1).maybeSingle();
   if(settingsError)return sendError(res,settingsError,500);

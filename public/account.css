@@ -923,3 +923,19 @@
 .stc-student-session-list small{color:var(--stc-muted,#64748b);overflow-wrap:anywhere}
 .stc-student-security-card ul{line-height:1.9;color:var(--stc-muted,#64748b);padding-left:22px}
 @media(max-width:680px){.stc-student-security-card{padding:16px}.stc-student-security-actions,.stc-student-session-list article{align-items:flex-start;flex-direction:column}.stc-student-security-actions .stc-auth-submit,.stc-student-security-actions .stc-admin-edit-button{width:100%;text-align:center}}
+
+
+/* Service application forms */
+.stc-service-application{padding:clamp(3rem,7vw,6rem) max(1.25rem,calc((100vw - 1180px)/2));background:#f5f7fb;color:#152238}
+.stc-service-application .stc-service-section-heading{max-width:760px;margin:0 auto 2rem;text-align:center}
+.stc-service-application-form{max-width:920px;margin:0 auto;padding:clamp(1.25rem,3vw,2.25rem);background:#fff;border:1px solid #e2e8f0;border-radius:22px;box-shadow:0 18px 55px rgba(15,35,65,.08)}
+.stc-service-application-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.15rem}
+.stc-service-application-grid label{display:flex;flex-direction:column;gap:.5rem;font-weight:650;color:#24344b;font-size:.94rem}
+.stc-service-application-grid input,.stc-service-application-grid textarea{width:100%;min-height:48px;padding:.85rem 1rem;border:1px solid #d5deea;border-radius:10px;background:#fbfcfe;color:#17243a;font:inherit;outline:none}
+.stc-service-application-grid textarea{min-height:130px;resize:vertical}
+.stc-service-application-grid input:focus,.stc-service-application-grid textarea:focus{border-color:#2374d8;box-shadow:0 0 0 3px rgba(35,116,216,.12)}
+.stc-service-application-wide{grid-column:1/-1}
+.stc-service-application-actions{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin-top:1.5rem}
+.stc-service-application-actions p{margin:0;color:#23704c;font-size:.92rem}
+.stc-service-application-actions p.is-error{color:#b42318}
+@media(max-width:640px){.stc-service-application-grid{grid-template-columns:1fr}.stc-service-application-wide{grid-column:auto}.stc-service-application-form{padding:1.1rem;border-radius:16px}.stc-service-application-actions{align-items:stretch;flex-direction:column}.stc-service-application-actions .btn{width:100%;justify-content:center}}

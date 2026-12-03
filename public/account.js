@@ -1188,6 +1188,15 @@
       showAccount('<div class="stc-auth-card stc-dashboard-error"><span class="stc-auth-kicker">WORKSPACE UNAVAILABLE</span><h2>'+(expired?'Your session has expired':'Your sign-in was successful, but the dashboard could not finish loading')+'</h2><p>'+esc(error.message)+'</p>'+(expired?'<a class="stc-auth-submit stc-auth-link-button" href="#account/login">Sign in again</a>':'<a class="stc-auth-submit stc-auth-link-button" href="#dashboard">Try loading dashboard again</a>')+'</div>');
     }
   }
+  async function renderAwardVerification(number) {
+    const safeNumber=String(number||"").trim();
+    if(!safeNumber||safeNumber.length>100){showAccount(shell('<span class="stc-auth-kicker">AWARD VERIFICATION</span><h2>Award number required</h2><p>Open the verification link supplied with the STC award.</p><a class="stc-auth-submit stc-auth-link-button" href="#home">Return to STC website</a>','Verify STC award'));return;}
+    showAccount('<div class="stc-certificate-verify-page"><a class="stc-auth-brand" href="#home"><img src="/assets/logo.png" alt="STC"><span>STANLEY TECH CONNECT</span></a><div class="stc-certificate-verify-loading"><span class="stc-auth-kicker">SECURE AWARD CHECK</span><h1>Verifying award</h1><p>Checking the official STC recognition register…</p></div></div>');
+    try{
+      const result=await request("/api/public/awards/"+encodeURIComponent(safeNumber));const a=result.award||{};
+      showAccount('<div class="stc-certificate-verify-page"><a class="stc-auth-brand" href="#home"><img src="/assets/logo.png" alt="STC"><span>STANLEY TECH CONNECT</span></a><section class="stc-certificate-verify-card"><span class="stc-certificate-verify-check">✓</span><span class="stc-auth-kicker">OFFICIAL STC RECOGNITION REGISTER</span><h1>Award verified</h1><p class="stc-certificate-verify-subtitle">This award number matches an active issued record in the Stanley Tech Connect register.</p><dl><div><dt>Award number</dt><dd>'+esc(a.award_number||safeNumber)+'</dd></div><div><dt>Award title</dt><dd>'+esc(a.award_title||"STC Award")+'</dd></div><div><dt>Recipient</dt><dd>'+esc(a.recipient_name||"Not recorded")+'</dd></div><div><dt>Award category</dt><dd>'+esc(a.award_type||"Recognition")+'</dd></div><div><dt>Award level</dt><dd>'+esc(a.award_level||"Standard")+'</dd></div><div><dt>Scope</dt><dd>'+esc(a.award_scope||"Individual")+'</dd></div><div><dt>Date issued</dt><dd>'+esc(a.issued_at?new Date(a.issued_at).toLocaleDateString("en",{day:"numeric",month:"long",year:"numeric"}):"Not recorded")+'</dd></div><div><dt>Authorised by</dt><dd>'+esc(a.signer_name||"Stanley Tech Connect")+(a.signer_title?" · "+esc(a.signer_title):"")+'</dd></div></dl><p class="stc-certificate-verify-disclaimer">Verification confirms the award record and its current issued status. It does not independently confirm the identity of the person presenting it.</p><a class="stc-auth-submit stc-auth-link-button" href="#home">Visit STC website</a></section></div>');
+    }catch(error){showAccount('<div class="stc-certificate-verify-page"><a class="stc-auth-brand" href="#home"><img src="/assets/logo.png" alt="STC"><span>STANLEY TECH CONNECT</span></a><section class="stc-certificate-verify-card is-invalid"><span class="stc-certificate-verify-cross">!</span><span class="stc-auth-kicker">OFFICIAL STC RECOGNITION REGISTER</span><h1>Award not verified</h1><p class="stc-certificate-verify-subtitle">No active issued award matches the number supplied. Check the number and try again, or contact STC support.</p><div class="stc-certificate-verify-number">'+esc(safeNumber)+'</div><a class="stc-auth-submit stc-auth-link-button" href="#page/contact">Contact STC</a></section></div>');}
+  }
   async function renderCertificateVerification(number) {
     const safeNumber=String(number||"").trim();
     if(!safeNumber||safeNumber.length>100){
@@ -1206,6 +1215,8 @@
   function render() {
     const hash = location.hash || "";
     const query = new URLSearchParams(location.search);
+    const awardNumber = query.get("award");
+    if (awardNumber) return renderAwardVerification(awardNumber);
     const verifyNumber = query.get("verify");
     if (verifyNumber) return renderCertificateVerification(verifyNumber);
     const queryReset = query.get("password-reset") === "1";

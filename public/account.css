@@ -1034,3 +1034,14 @@
 .stc-client-project-empty{padding:18px;text-align:center;color:#718292}
 @media(max-width:900px){.stc-client-project-list{grid-template-columns:1fr}}
 @media(max-width:560px){.stc-client-project-toolbar{grid-template-columns:1fr}.stc-client-project-card{padding:17px}.stc-client-project-meta{grid-template-columns:1fr 1fr}.stc-client-project-top{flex-direction:column}}
+
+/* Client service request centre */
+.stc-client-request-panel{padding:clamp(20px,3vw,30px);border:1px solid #e1eaf0;border-radius:16px;background:#fff}
+.stc-client-request-panel>p{color:#667989;font-size:.9rem;line-height:1.6}
+.stc-client-request-form{margin-top:18px}
+.stc-client-request-form>label{display:flex;flex-direction:column;gap:8px;margin-top:18px;color:#33495a;font-size:.88rem;font-weight:650}
+.stc-client-request-form textarea{width:100%;min-height:125px;padding:12px;border:1px solid #d8e2e9;border-radius:9px;background:#fff;color:#203747;font:inherit;resize:vertical}
+.stc-client-request-form textarea:focus{outline:3px solid #d7eff5;border-color:#168eaa}
+.stc-client-request-form [hidden]{display:none!important}
+.stc-client-request-form .stc-client-profile-actions{margin-top:18px}
+@media(max-width:640px){.stc-client-request-panel{padding:18px}}

@@ -794,3 +794,21 @@
 .stc-student-certificate-help{margin:20px 0;padding:20px}
 @media(max-width:760px){.stc-student-certificate-grid{grid-template-columns:1fr}.stc-student-certificate-intro{padding:19px}}
 @media(max-width:480px){.stc-student-certificate-intro{align-items:flex-start}.stc-student-certificate-seal{flex-basis:72px;width:72px;height:72px;font-size:18px}.stc-student-certificate-card{padding:16px}.stc-student-certificate-card dl{grid-template-columns:1fr}}
+
+
+/* Public certificate verification page */
+.stc-certificate-verify-page{width:min(920px,calc(100% - 32px));margin:44px auto 70px}
+.stc-certificate-verify-page>.stc-auth-brand{display:inline-flex;margin-bottom:28px}
+.stc-certificate-verify-loading,.stc-certificate-verify-card{max-width:720px;margin:0 auto;padding:clamp(24px,5vw,48px);border:1px solid #e0e7ef;border-radius:20px;background:#fff;box-shadow:0 18px 55px rgba(16,42,72,.08);text-align:center}
+.stc-certificate-verify-loading h1,.stc-certificate-verify-card h1{margin:12px 0;color:#173452;font:700 clamp(25px,4vw,36px) Georgia,serif}
+.stc-certificate-verify-loading p,.stc-certificate-verify-subtitle{color:#68798d;line-height:1.65}
+.stc-certificate-verify-check,.stc-certificate-verify-cross{display:grid;place-items:center;width:58px;height:58px;margin:0 auto 20px;border-radius:50%;background:#e9f7ef;color:#23814f;font-size:30px;font-weight:800}
+.stc-certificate-verify-cross{background:#fff0ed;color:#b64232}
+.stc-certificate-verify-card dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:26px 0;padding:22px 0;border-top:1px solid #e9eef4;border-bottom:1px solid #e9eef4;text-align:left}
+.stc-certificate-verify-card dl div{min-width:0}
+.stc-certificate-verify-card dt{margin-bottom:6px;color:#8491a2;font-size:12px}
+.stc-certificate-verify-card dd{margin:0;color:#203b59;font-size:14px;font-weight:750;overflow-wrap:anywhere}
+.stc-certificate-verify-disclaimer{margin:0 0 22px;color:#8491a2;font-size:12px;line-height:1.6}
+.stc-certificate-verify-number{margin:22px 0;padding:14px;border:1px dashed #d6e0eb;border-radius:10px;background:#f8fafc;color:#263e59;font-weight:800;overflow-wrap:anywhere}
+.stc-certificate-verify-card .stc-auth-link-button{display:inline-flex;width:auto;min-width:190px;justify-content:center;text-decoration:none}
+@media(max-width:560px){.stc-certificate-verify-page{margin:24px auto 45px}.stc-certificate-verify-card dl{grid-template-columns:1fr}.stc-certificate-verify-loading,.stc-certificate-verify-card{padding:24px 18px}}

@@ -481,21 +481,13 @@ app.post("/api/account/profile", requireUser, async (req, res) => {
   const full_name = clean(req.body?.full_name);
   const account_type = ["student", "client"].includes(req.body?.account_type) ? req.body.account_type : null;
   const phone = clean(req.body?.phone);
-  const institution = clean(req.body?.institution);
-  const department = clean(req.body?.department);
-  const study_level = clean(req.body?.study_level);
   const company = clean(req.body?.company);
-  if (!full_name || full_name.length > 120 || !account_type || phone.length > 40 ||
-      institution.length > 180 || department.length > 160 || study_level.length > 80 || company.length > 160) {
+  if (!full_name || full_name.length > 120 || !account_type || phone.length > 40 || company.length > 160) {
     return res.status(400).json({ error: "Check your account profile details." });
-  }
-  if (account_type === "student" && (!institution || !department || !study_level)) {
-    return res.status(400).json({ error: "Students must provide their institution, department and study level." });
   }
   const profile = {
     user_id: req.user.id, full_name, account_type, phone: phone || null,
-    institution: institution || null, department: department || null,
-    study_level: study_level || null, company: company || null
+    institution: null, department: null, study_level: null, company: company || null
   };
   if (account_type === "student") {
     profile.student_number = "STC-STU-" + crypto.randomUUID().slice(0, 8).toUpperCase();
@@ -511,14 +503,13 @@ app.post("/api/account/profile", requireUser, async (req, res) => {
 app.patch("/api/student/profile", requireUser, async (req,res) => {
   const uid=req.user.id;
   const full_name=clean(req.body?.full_name), phone=clean(req.body?.phone);
-  const institution=clean(req.body?.institution), department=clean(req.body?.department), study_level=clean(req.body?.study_level);
-  if(!full_name||full_name.length>120||phone.length>40||!institution||institution.length>180||!department||department.length>160||!study_level||study_level.length>80)
-    return res.status(400).json({error:"Complete the required profile fields using the stated length limits."});
+  if(!full_name||full_name.length>120||phone.length>40)
+    return res.status(400).json({error:"Enter a valid full name and phone number."});
   try {
     const current=await db.from("stc_profiles").select("account_type,student_number").eq("user_id",uid).maybeSingle();
     if(current.error)return sendError(res,current.error,500);
     if(current.data?.account_type!=="student")return res.status(403).json({error:"A student account is required."});
-    const updated=await db.from("stc_profiles").update({full_name,phone:phone||null,institution,department,study_level}).eq("user_id",uid).select("full_name,phone,institution,department,study_level,student_number").single();
+    const updated=await db.from("stc_profiles").update({full_name,phone:phone||null}).eq("user_id",uid).select("full_name,phone,institution,department,study_level,student_number").single();
     if(updated.error)return sendError(res,updated.error,400);
     await authDatabasePool.query('UPDATE auth."user" SET name=$1,"updatedAt"=NOW() WHERE id=$2',[full_name,uid]);
     await audit(req.user,"update_student_profile","profiles",uid,{fields:["full_name","phone","institution","department","study_level"]});

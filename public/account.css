@@ -1087,3 +1087,36 @@
 .stc-client-invoice-actions button:disabled{opacity:.6;cursor:wait}
 .stc-client-invoice-feedback{min-height:1.2em;margin:10px 0 0;color:#a34b32;font-size:.83rem}
 @media(max-width:640px){.stc-client-invoice-card{padding:17px}.stc-client-invoice-head{flex-direction:column}.stc-client-invoice-amount{grid-template-columns:1fr 1fr}.stc-client-invoice-amount>div:first-child{grid-column:1/-1}}
+
+/* Client support and helpdesk */
+.stc-client-support-form-panel,.stc-client-support-list-panel{padding:clamp(18px,3vw,28px)}
+.stc-client-ticket-form{margin-top:18px}
+.stc-client-ticket-form label{display:flex;flex-direction:column;gap:7px;color:#33495a;font-size:.86rem;font-weight:650}
+.stc-client-ticket-form input,.stc-client-ticket-form select,.stc-client-ticket-form textarea{width:100%;min-height:44px;padding:10px 12px;border:1px solid #d8e2e9;border-radius:9px;background:#fff;color:#203747;font:inherit}
+.stc-client-ticket-form textarea{min-height:120px;resize:vertical}
+.stc-client-ticket-form input:focus,.stc-client-ticket-form select:focus,.stc-client-ticket-form textarea:focus{outline:3px solid #d7eff5;border-color:#168eaa}
+.stc-client-ticket-form .stc-client-ticket-message{margin-top:16px}
+.stc-client-ticket-form button:disabled,.stc-client-ticket-open:disabled{opacity:.6;cursor:wait}
+.stc-client-ticket-list{display:grid;gap:14px;margin-top:16px}
+.stc-client-ticket-card{padding:18px;border:1px solid #e1eaf0;border-radius:14px;background:#fff}
+.stc-client-ticket-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.stc-client-ticket-top h3{margin:5px 0;color:#19364a;font-size:1rem}
+.stc-client-ticket-top p{margin:0;color:#71818e;font-size:.78rem}
+.stc-client-ticket-tags{display:flex;flex-direction:column;align-items:flex-end;gap:7px}
+.stc-client-ticket-tags small{text-transform:capitalize;color:#748391;font-size:.73rem;font-weight:700}
+.stc-client-ticket-tags .priority-high{color:#ad4141}
+.stc-client-ticket-tags .priority-low{color:#36805c}
+.stc-client-ticket-open{display:flex;justify-content:space-between;width:100%;margin-top:16px;padding:11px 0 0;border:0;border-top:1px solid #edf1f4;background:transparent;color:#087fa9;font-weight:750;text-align:left;cursor:pointer}
+.stc-client-ticket-thread[hidden]{display:none}
+.stc-client-ticket-messages{display:grid;gap:12px;padding:16px 0}
+.stc-client-ticket-message{max-width:88%;padding:12px 14px;border-radius:12px;background:#f1f5f7}
+.stc-client-ticket-message.is-mine{margin-left:auto;background:#e8f5f8}
+.stc-client-ticket-message>div{display:flex;justify-content:space-between;gap:12px;color:#365164;font-size:.74rem}
+.stc-client-ticket-message time{color:#82909a;font-size:.68rem}
+.stc-client-ticket-message p{margin:8px 0 0;color:#405767;font-size:.86rem;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.stc-client-ticket-reply{display:grid;gap:10px;padding-top:14px;border-top:1px solid #e8eef2}
+.stc-client-ticket-reply label{display:grid;gap:7px;color:#33495a;font-size:.84rem;font-weight:650}
+.stc-client-ticket-reply textarea{width:100%;min-height:85px;padding:10px 12px;border:1px solid #d8e2e9;border-radius:9px;font:inherit;resize:vertical}
+.stc-client-ticket-reply>span{color:#24724f;font-size:.78rem}
+.stc-client-ticket-reply button{justify-self:start}
+@media(max-width:640px){.stc-client-ticket-top{flex-direction:column}.stc-client-ticket-tags{flex-direction:row;align-items:center;flex-wrap:wrap}.stc-client-ticket-message{max-width:100%}}

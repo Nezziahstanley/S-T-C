@@ -1045,3 +1045,29 @@
 .stc-client-request-form [hidden]{display:none!important}
 .stc-client-request-form .stc-client-profile-actions{margin-top:18px}
 @media(max-width:640px){.stc-client-request-panel{padding:18px}}
+
+/* Client quotations and proposals */
+.stc-client-quotes-panel{padding:clamp(18px,3vw,28px)}
+.stc-client-quote-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:18px}
+.stc-client-quote-card{min-width:0;padding:20px;border:1px solid #dfe8ee;border-radius:15px;background:#fff;box-shadow:0 5px 18px rgba(22,48,66,.045)}
+.stc-client-quote-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.stc-client-quote-head h3{margin:6px 0 0;color:#19364a;font-size:1.08rem}
+.stc-client-quote-status{display:inline-flex;align-items:center;padding:6px 10px;border-radius:999px;background:#eef2f5;color:#506474;font-size:.72rem;font-weight:750;white-space:nowrap}
+.stc-client-quote-status.status-sent{background:#fff4d9;color:#895b00}
+.stc-client-quote-status.status-accepted{background:#e5f5ed;color:#176b45}
+.stc-client-quote-status.status-rejected,.stc-client-quote-status.status-expired{background:#fbe9e9;color:#a33434}
+.stc-client-quote-description,.stc-client-quote-details p{color:#637786;font-size:.88rem;line-height:1.65;white-space:pre-wrap}
+.stc-client-quote-breakdown{margin:16px 0;padding:13px 0;border-top:1px solid #edf1f4;border-bottom:1px solid #edf1f4}
+.stc-client-quote-breakdown>div{display:flex;justify-content:space-between;gap:12px;padding:5px 0;color:#627583;font-size:.84rem}
+.stc-client-quote-breakdown strong{color:#294252;text-align:right}
+.stc-client-quote-breakdown .total{margin-top:7px;padding-top:12px;border-top:1px dashed #d8e2e8;font-size:.94rem}
+.stc-client-quote-breakdown .total strong{color:#087e9a;font-size:1.05rem}
+.stc-client-quote-meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:#738391;font-size:.77rem}
+.stc-client-quote-details{margin-top:16px;padding-top:12px;border-top:1px solid #edf1f4}
+.stc-client-quote-details summary{cursor:pointer;color:#087e9a;font-size:.84rem;font-weight:700}
+.stc-client-quote-details h4{margin:14px 0 4px;color:#294252;font-size:.84rem}
+.stc-client-quote-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.stc-client-quote-actions button:disabled{opacity:.55;cursor:wait}
+.stc-client-quote-decline{padding:10px 15px;border:1px solid #d9e2e8;border-radius:8px;background:#fff;color:#8b3b3b;font-weight:700;cursor:pointer}
+.stc-client-quote-feedback{min-height:1.2em;margin:10px 0 0;color:#24724f;font-size:.82rem}
+@media(max-width:850px){.stc-client-quote-grid{grid-template-columns:1fr}}

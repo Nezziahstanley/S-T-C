@@ -561,7 +561,9 @@ app.get("/api/student/dashboard", requireUser, async (req, res) => {
     db.from("stc_training_enrollments").select("*").eq("user_id", uid).order("created_at", { ascending: false }),
     db.from("stc_notifications").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(30),
     db.from("stc_certificates").select("*").eq("user_id", uid).eq("status", "issued").order("issued_at", { ascending: false }),
-    db.from("stc_awards").select("*").eq("user_id", uid).eq("status", "issued").order("issued_at", { ascending: false })
+    db.from("stc_awards").select("*").eq("user_id", uid).eq("status", "issued").order("issued_at", { ascending: false }),
+    db.from("stc_invoices").select("*").eq("client_user_id", uid).order("created_at", { ascending: false }),
+    db.from("stc_payments").select("id,invoice_id,reference,amount,currency,method,status,transaction_reference,receipt_submitted_at,rejection_reason,created_at").eq("client_user_id", uid).order("created_at", { ascending: false })
   ]);
   const error = results.find(item => item.error)?.error;
   if (error) return sendError(res, error, 500);
@@ -573,7 +575,75 @@ app.get("/api/student/dashboard", requireUser, async (req, res) => {
   })));
   const studentAwards=await Promise.all((results[3].data||[]).map(async item=>({...item,signature_key:undefined,signature_url:item.signature_key?(await db.storage.from("stc-private-files").createSignedUrl(item.signature_key,600)).data?.signedUrl||null:null})));
   const studentProfile=profile?{...profile,avatar_url:profile.avatar_key?db.storage.from("stc-media").getPublicUrl(profile.avatar_key).data.publicUrl:null}: {};
-  res.json({ profile: studentProfile, enrollments: results[0].data || [], notifications: results[1].data || [], certificates: studentCertificates, awards: studentAwards });
+  const {data:paymentSettings,error:settingsError}=await db.from("stc_payment_settings").select("bank_name,account_name,account_number,transfer_instructions").eq("id",1).maybeSingle();
+  if(settingsError)return sendError(res,settingsError,500);
+  res.json({ profile: studentProfile, enrollments: results[0].data || [], notifications: results[1].data || [], certificates: studentCertificates, awards: studentAwards, invoices:results[4].data||[], payments:results[5].data||[], payment_settings:paymentSettings||null });
+});
+
+// Student payments use the existing invoice and payment records, scoped to the authenticated student.
+app.post("/api/student/invoices/:id/pay", requireUser, async (req,res) => {
+  if(!PAYSTACK_SECRET_KEY)return res.status(503).json({error:"Online payments are awaiting Paystack configuration."});
+  const {data:profile}=await db.from("stc_profiles").select("account_type").eq("user_id",req.user.id).maybeSingle();
+  if(profile?.account_type!=="student")return res.status(403).json({error:"A student account is required."});
+  const {data:invoice,error:invoiceError}=await db.from("stc_invoices").select("*").eq("id",Number(req.params.id)).eq("client_user_id",req.user.id).maybeSingle();
+  if(invoiceError)return sendError(res,invoiceError,500);
+  if(!invoice)return res.status(404).json({error:"Invoice not found."});
+  const {data:paidRows,error:paidError}=await db.from("stc_payments").select("amount").eq("invoice_id",invoice.id).eq("status","success");
+  if(paidError)return sendError(res,paidError,500);
+  const paid=(paidRows||[]).reduce((sum,row)=>sum+Number(row.amount||0),0);
+  const outstanding=Math.max(0,Number(invoice.amount)-paid);
+  const amount=Math.round(outstanding*100);
+  if(!Number.isSafeInteger(amount)||amount<100)return res.status(409).json({error:"No payable balance remains on this invoice."});
+  const reference="STC-STU-"+crypto.randomUUID().replace(/-/g,"").toUpperCase();
+  const response=await fetch("https://api.paystack.co/transaction/initialize",{method:"POST",headers:{Authorization:"Bearer "+PAYSTACK_SECRET_KEY,"Content-Type":"application/json"},body:JSON.stringify({email:req.user.email,amount,currency:invoice.currency||"NGN",reference,callback_url:(STC_PUBLIC_URL||"https://stc-staging.onrender.com").replace(/\/$/,"")+"/?student-payment=verify",metadata:{invoice_id:invoice.id,client_user_id:req.user.id,account_type:"student"}})});
+  const paystack=await response.json();
+  if(!response.ok||!paystack.status||!paystack.data?.authorization_url)return res.status(502).json({error:paystack.message||"Paystack could not initialize this payment."});
+  const {error}=await db.from("stc_payments").insert({invoice_id:invoice.id,client_user_id:req.user.id,reference,amount:outstanding,currency:invoice.currency||"NGN",method:"paystack",status:"pending",gateway_reference:reference});
+  if(error)return sendError(res,error,500);
+  res.json({authorization_url:paystack.data.authorization_url,reference});
+});
+app.get("/api/student/payments/verify", requireUser, async (req,res) => {
+  if(!PAYSTACK_SECRET_KEY)return res.status(503).json({error:"Online payments are not configured."});
+  const {data:profile}=await db.from("stc_profiles").select("account_type").eq("user_id",req.user.id).maybeSingle();
+  if(profile?.account_type!=="student")return res.status(403).json({error:"A student account is required."});
+  const reference=clean(req.query.reference);
+  if(!reference||reference.length>100)return res.status(400).json({error:"Invalid payment reference."});
+  const {data:payment,error}=await db.from("stc_payments").select("*").eq("reference",reference).eq("client_user_id",req.user.id).maybeSingle();
+  if(error)return sendError(res,error,500);
+  if(!payment)return res.status(404).json({error:"Payment record not found."});
+  const response=await fetch("https://api.paystack.co/transaction/verify/"+encodeURIComponent(reference),{headers:{Authorization:"Bearer "+PAYSTACK_SECRET_KEY}});
+  const result=await response.json();
+  if(!response.ok||!result.status||result.data?.status!=="success")return res.status(400).json({error:"Paystack has not confirmed this payment."});
+  if(result.data.amount!==Math.round(Number(payment.amount)*100)||result.data.currency!==payment.currency||result.data.reference!==reference)return res.status(400).json({error:"Verified payment does not match the invoice amount and currency."});
+  const {error:updateError}=await db.from("stc_payments").update({status:"success",verified_by:"paystack",verified_at:new Date().toISOString(),gateway_reference:reference}).eq("id",payment.id);
+  if(updateError)return sendError(res,updateError,500);
+  if(payment.invoice_id){try{await syncInvoicePaymentStatus(payment.invoice_id,req.user.id);}catch(e){return sendError(res,e,500);}}
+  await db.from("stc_notifications").insert({user_id:req.user.id,title:"Payment confirmed",body:"Your payment "+reference+" has been confirmed."});
+  res.json({message:"Payment verified successfully.",reference});
+});
+app.post("/api/student/invoices/:id/bank-transfer", requireUser, async (req,res) => {
+  const {data:profile}=await db.from("stc_profiles").select("account_type").eq("user_id",req.user.id).maybeSingle();
+  if(profile?.account_type!=="student")return res.status(403).json({error:"A student account is required."});
+  const invoiceId=Number(req.params.id),transaction_reference=clean(req.body?.transaction_reference),base64=clean(req.body?.receipt_base64),filename=clean(req.body?.filename),contentType=clean(req.body?.content_type);
+  if(!Number.isSafeInteger(invoiceId)||invoiceId<1||!transaction_reference||transaction_reference.length>120||!base64||!["image/jpeg","image/png","image/webp","application/pdf"].includes(contentType))return res.status(400).json({error:"Provide the transfer reference and a JPG, PNG, WEBP or PDF receipt."});
+  const {data:invoice,error:invoiceError}=await db.from("stc_invoices").select("*").eq("id",invoiceId).eq("client_user_id",req.user.id).maybeSingle();
+  if(invoiceError)return sendError(res,invoiceError,500);
+  if(!invoice)return res.status(404).json({error:"Invoice not found."});
+  const bytes=Buffer.from(base64.replace(/^data:[^;]+;base64,/,""),"base64");
+  if(!bytes.length||bytes.length>5*1024*1024)return res.status(400).json({error:"Receipt must be 5 MB or smaller."});
+  const amount=Number(req.body?.amount);
+  const {data:paidRows,error:paidError}=await db.from("stc_payments").select("amount").eq("invoice_id",invoice.id).eq("status","success");
+  if(paidError)return sendError(res,paidError,500);
+  const paid=(paidRows||[]).reduce((sum,row)=>sum+Number(row.amount||0),0),outstanding=Math.max(0,Number(invoice.amount)-paid);
+  if(!Number.isFinite(amount)||amount<=0||amount>outstanding+0.01)return res.status(400).json({error:"Enter a valid payment amount not exceeding the invoice balance."});
+  const key="receipts/"+req.user.id+"/"+crypto.randomUUID()+(contentType==="application/pdf"?".pdf":contentType==="image/png"?".png":contentType==="image/webp"?".webp":".jpg");
+  const {error:uploadError}=await db.storage.from("stc-payment-receipts").upload(key,bytes,{contentType,upsert:false});
+  if(uploadError)return sendError(res,uploadError,400);
+  const reference="STC-BT-"+crypto.randomUUID().replace(/-/g,"").slice(0,18).toUpperCase();
+  const {data,error}=await db.from("stc_payments").insert({invoice_id:invoice.id,client_user_id:req.user.id,reference,amount,currency:invoice.currency||"NGN",method:"bank_transfer",status:"pending_verification",receipt_key:key,transaction_reference,receipt_submitted_at:new Date().toISOString(),notes:filename.slice(0,160)}).select("id,reference,amount,currency,status,created_at").single();
+  if(error){await db.storage.from("stc-payment-receipts").remove([key]);return sendError(res,error,400);}
+  await db.from("stc_notifications").insert({user_id:req.user.id,title:"Transfer receipt received",body:"Your transfer receipt "+reference+" is awaiting STC finance verification."});
+  res.status(201).json({payment:data,message:"Receipt submitted. STC Finance will verify your bank transfer."});
 });
 
 // Client portal

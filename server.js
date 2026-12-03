@@ -769,6 +769,20 @@ app.post("/api/client/requests", requireUser, async (req, res) => {
   res.status(201).json({message:"Your service request has been submitted.",request:data});
 });
 
+app.post("/api/client/quotes/:id/decision", requireUser, async (req,res) => {
+  const quoteId=String(req.params.id||"").trim();
+  const decision=clean(req.body?.decision);
+  if(!quoteId||quoteId.length>80||!["accepted","rejected"].includes(decision))return res.status(400).json({error:"Choose a valid quotation decision."});
+  const now=new Date().toISOString();
+  const updates=decision==="accepted"?{status:"accepted",accepted_at:now}:{status:"rejected",rejected_at:now};
+  const {data,error}=await db.from("stc_quotes").update(updates).eq("id",quoteId).eq("client_user_id",req.user.id).eq("status","sent").select("id,reference,status").maybeSingle();
+  if(error)return sendError(res,error,500);
+  if(!data)return res.status(409).json({error:"This quotation is no longer awaiting a response, or it does not belong to your account. Refresh your quotations and try again."});
+  try{await sendStcEmail({to:adminEmail||"stanleytechconnect@gmail.com",subject:"Client "+decision+" quotation "+(data.reference||data.id),text:["A client has "+decision+" a quotation.","","Quotation: "+(data.reference||data.id),"Client: "+(req.user.name||req.user.email),"Email: "+req.user.email,"Decision: "+decision].join("\n"),replyTo:req.user.email});}
+  catch(emailError){console.error("STC quote decision notification failed:",emailError.message);}
+  res.json({message:decision==="accepted"?"Quotation accepted successfully. STC has been notified.":"Quotation declined. STC has been notified.",quote:data});
+});
+
 app.post("/api/client/tickets", requireUser, async (req, res) => {
   const subject = clean(req.body?.subject);
   const message = clean(req.body?.message);

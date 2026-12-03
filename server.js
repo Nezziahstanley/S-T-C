@@ -581,6 +581,20 @@ app.get("/api/student/dashboard", requireUser, async (req, res) => {
   res.json({ profile: studentProfile, enrollments: results[0].data || [], notifications: results[1].data || [], certificates: studentCertificates, awards: studentAwards, invoices:results[4].data||[], payments:studentPayments, payment_settings:paymentSettings||null });
 });
 
+// Student notification actions are limited to the signed-in student's own records.
+app.patch("/api/student/notifications/:id/read",requireUser,async(req,res)=>{
+ const {data:p,error:pe}=await db.from("stc_profiles").select("account_type").eq("user_id",req.user.id).maybeSingle();
+ if(pe)return sendError(res,pe,500);if(p?.account_type!=="student")return res.status(403).json({error:"A student account is required."});
+ const id=Number(req.params.id);if(!Number.isSafeInteger(id)||id<=0)return res.status(400).json({error:"Invalid notification."});
+ const {data,error}=await db.from("stc_notifications").update({read_at:new Date().toISOString()}).eq("id",id).eq("user_id",req.user.id).select("id").maybeSingle();
+ if(error)return sendError(res,error,500);if(!data)return res.status(404).json({error:"Notification not found."});res.json({message:"Notification marked as read."});
+});
+app.post("/api/student/notifications/read-all",requireUser,async(req,res)=>{
+ const {data:p,error:pe}=await db.from("stc_profiles").select("account_type").eq("user_id",req.user.id).maybeSingle();
+ if(pe)return sendError(res,pe,500);if(p?.account_type!=="student")return res.status(403).json({error:"A student account is required."});
+ const {error}=await db.from("stc_notifications").update({read_at:new Date().toISOString()}).eq("user_id",req.user.id).is("read_at",null);
+ if(error)return sendError(res,error,500);res.json({message:"All notifications marked as read."});
+});
 // Student payments use the existing invoice and payment records, scoped to the authenticated student.
 app.post("/api/student/invoices/:id/pay", requireUser, async (req,res) => {
   if(!PAYSTACK_SECRET_KEY)return res.status(503).json({error:"Online payments are awaiting Paystack configuration."});

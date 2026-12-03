@@ -1294,7 +1294,7 @@
           service?.addEventListener("input",updateAcademic);updateAcademic();
           form?.addEventListener("submit",async event=>{
             event.preventDefault();const button=form.querySelector('[type="submit"]');button.disabled=true;status.textContent="Submitting your request…";status.classList.remove("is-error");
-            try{const payload=Object.fromEntries(new FormData(form).entries());const result=await request("/api/client/requests",{method:"POST",body:JSON.stringify(payload)});status.textContent=(result.message||"Request submitted.")+" Reference: "+(result.request?.id||"");form.reset();updateAcademic();const history=await request("/api/client/dashboard");const table=content.querySelector(".stc-dash-panel:last-child");if(table)table.innerHTML='<h3>My submitted requests</h3>'+simpleTable("Request history",history.enquiries,["id","service","subject","status","created_at"]);}
+            try{const payload=Object.fromEntries(new FormData(form).entries());const result=await request("/api/client/requests",{method:"POST",body:JSON.stringify(payload)});status.textContent=(result.message||"Request submitted.")+" Reference: "+(result.request?.id||"");form.reset();updateAcademic();const history=await request("/api/client/dashboard");const table=document.querySelector(".stc-client-request-panel + .stc-dash-panel");if(table)table.innerHTML='<h3>My submitted requests</h3>'+simpleTable("Request history",history.enquiries,["id","service","subject","status","created_at"]);}
             catch(error){status.textContent=error.message;status.classList.add("is-error");}
             finally{button.disabled=false;}
           });

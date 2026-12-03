@@ -840,6 +840,13 @@ app.post("/api/client/tickets/:id/messages", requireUser, async (req, res) => {
   } catch (emailError) { console.error("STC support reply notification failed:", emailError.message); }
   res.status(201).json({ message: "Reply sent. STC has been notified." });
 });
+app.patch("/api/client/notifications/read-all", requireUser, async (req, res) => {
+  const { error } = await db.from("stc_notifications")
+    .update({ read_at: new Date().toISOString() })
+    .eq("user_id", req.user.id).is("read_at", null);
+  if (error) return sendError(res, error, 500);
+  res.json({ message: "All notifications marked as read." });
+});
 app.patch("/api/client/notifications/:id/read", requireUser, async (req, res) => {
   const { error } = await db.from("stc_notifications")
     .update({ read_at: new Date().toISOString() })

@@ -1006,3 +1006,31 @@
 .stc-client-profile-actions button:disabled{opacity:.65;cursor:wait}
 .stc-client-profile-editor .stc-account-status{margin:8px 0 0}
 @media(max-width:640px){.stc-client-profile-head{align-items:flex-start;gap:14px}.stc-client-avatar{width:76px;height:76px;flex-basis:76px}.stc-client-form-grid{grid-template-columns:1fr}.stc-client-profile-editor{padding:18px}}
+
+/* Client project tracker */
+.stc-client-project-toolbar{display:grid;grid-template-columns:minmax(220px,2fr) minmax(180px,1fr);gap:14px;margin:0 0 20px}
+.stc-client-project-toolbar label{display:flex;flex-direction:column;gap:7px;color:#33495a;font-size:.85rem;font-weight:650}
+.stc-client-project-toolbar input,.stc-client-project-toolbar select{min-height:44px;padding:10px 12px;border:1px solid #d8e2e9;border-radius:9px;background:#fff;color:#203747;font:inherit}
+.stc-client-project-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.stc-client-project-card{min-width:0;padding:22px;border:1px solid #e1eaf0;border-radius:16px;background:#fff;box-shadow:0 5px 18px rgba(22,48,66,.04)}
+.stc-client-project-card[hidden]{display:none}
+.stc-client-project-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.stc-client-project-top h3{margin:5px 0;font-size:1.08rem;color:#193448;overflow-wrap:anywhere}
+.stc-client-project-top p{margin:0;color:#6b7c89;font-size:.85rem}
+.stc-client-project-status{display:inline-flex;flex:0 0 auto;padding:6px 9px;border-radius:99px;background:#edf5f8;color:#17647d;font-size:.72rem;font-weight:750;text-transform:capitalize}
+.stc-client-project-progress{margin:20px 0}
+.stc-client-project-progress>div:first-child{display:flex;justify-content:space-between;color:#435969;font-size:.83rem}
+.stc-client-project-progress .stc-client-progress-track{margin:9px 0 0}
+.stc-client-project-meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:14px 0;border-top:1px solid #edf1f4;border-bottom:1px solid #edf1f4}
+.stc-client-project-meta>div{min-width:0;display:flex;flex-direction:column;gap:5px}
+.stc-client-project-meta small{color:#7a8995;font-size:.72rem}
+.stc-client-project-meta strong{color:#2a4050;font-size:.8rem;overflow-wrap:anywhere}
+.stc-client-project-details{padding:18px 0 6px;color:#516575;font-size:.87rem;line-height:1.65}
+.stc-client-project-details h4{margin:12px 0 5px;color:#20394b;font-size:.9rem}
+.stc-client-project-details p{margin:5px 0}
+.stc-client-project-details ul{padding-left:20px}
+.stc-client-project-toggle{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:14px;padding:10px 0 0;border:0;background:transparent;color:#087fa9;font-weight:750;font-size:.85rem;cursor:pointer}
+.stc-client-project-toggle span{font-size:1.1rem}
+.stc-client-project-empty{padding:18px;text-align:center;color:#718292}
+@media(max-width:900px){.stc-client-project-list{grid-template-columns:1fr}}
+@media(max-width:560px){.stc-client-project-toolbar{grid-template-columns:1fr}.stc-client-project-card{padding:17px}.stc-client-project-meta{grid-template-columns:1fr 1fr}.stc-client-project-top{flex-direction:column}}
